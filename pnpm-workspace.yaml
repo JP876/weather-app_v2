@@ -2,4 +2,10 @@ packages:
   - "apps/*"
   - "packages/*"
 allowBuilds:
-  esbuild: set this to true or false
+  esbuild: true
+permissions:
+  dotenv:
+    skills: [dotenv, dotenvx]
+skills:
+  dirs:
+    - .agent/skills
