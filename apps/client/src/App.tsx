@@ -8,6 +8,7 @@ import FooterMain from "./components/Footer";
 import WeatherForecast from "./components/WeatherForecast";
 import SnackbarContainer from "./components/ui/Feedback/SnackbarContainer";
 import { GRID_GAP, NUM_OF_COLUMNS } from "./consts";
+import useSnackbar from "./hooks/useSnackbar";
 
 const EarthMain = lazy(() => import("./components/Earth"));
 const SelectedCityMain = lazy(() => import("./components/Earth/SelectedCity"));
@@ -46,6 +47,28 @@ const EarthMainContainer = styled(Box)(({ theme }) => ({
   },
 }));
 
+const Earth = () => {
+  const { openSnackbar } = useSnackbar();
+
+  const handleOnError = () => {
+    openSnackbar({
+      severity: "error",
+      message:
+        "3D content couldn't be started. Your browser or device may have run out of graphics resources. Try reloading the page, closing other tabs or 3D content, or using an up-to-date browser with hardware acceleration enabled.",
+    });
+  };
+
+  return (
+    <EarthMainContainer>
+      <ErrorBoundary fallbackRender={() => null} onError={handleOnError}>
+        <Suspense fallback={null}>
+          <EarthMain />
+        </Suspense>
+      </ErrorBoundary>
+    </EarthMainContainer>
+  );
+};
+
 const App = () => {
   const justMounted = useRef(true);
 
@@ -78,13 +101,7 @@ const App = () => {
       <HeaderMain />
       <WeatherForecast />
 
-      <EarthMainContainer>
-        <ErrorBoundary fallbackRender={() => null}>
-          <Suspense fallback={null}>
-            <EarthMain />
-          </Suspense>
-        </ErrorBoundary>
-      </EarthMainContainer>
+      <Earth />
 
       <Suspense fallback={null}>
         <SelectedCityMain />

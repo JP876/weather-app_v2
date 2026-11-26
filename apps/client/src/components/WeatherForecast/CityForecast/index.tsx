@@ -16,115 +16,115 @@ const DailyMain = lazy(() => import("./Daily"));
 const HourlyMain = lazy(() => import("./Hourly"));
 
 const CityForecastContainer = styled(Stack)<StackProps>(({ theme }) => ({
-    height: "100%",
-    gap: theme.spacing(2),
-    paddingInline: theme.spacing(2),
-    overflow: "auto",
-    scrollbarWidth: "thin",
+  height: "100%",
+  gap: theme.spacing(2),
+  paddingInline: theme.spacing(2),
+  overflow: "auto",
+  scrollbarWidth: "thin",
 }));
 
 const FetchLoadingData = memo(({ children }: { children: React.ReactNode }) => {
-    const { isLoading, error } = useAtomValue(weatherFetchInfoAtom);
-    const refetchData = useRefetchWeatherData();
+  const { isLoading, error } = useAtomValue(weatherFetchInfoAtom);
+  const refetchData = useRefetchWeatherData();
 
-    const errorType = (() => (error ? error.type : null))();
+  const errorType = (() => (error ? error.type : null))();
 
-    const renderActions = () => {
-        if (errorType === "NETWORK_ERROR") {
-            return null;
-        }
-
-        return (
-            <Stack direction="row" justifyContent="center">
-                <Button
-                    color="inherit"
-                    variant="outlined"
-                    startIcon={<ReplayIcon />}
-                    loading={isLoading === "REFETCH"}
-                    onClick={refetchData}
-                >
-                    Retry
-                </Button>
-            </Stack>
-        );
-    };
+  const renderActions = () => {
+    if (errorType === "NETWORK_ERROR") {
+      return null;
+    }
 
     return (
-        <CityForecastContainer
-            sx={{
-                ...((isLoading === "INITIAL" ||
-                    errorType === "API_ERROR" ||
-                    errorType === "NETWORK_ERROR") && {
-                    overflow: "hidden",
-                }),
-            }}
+      <Stack direction="row" justifyContent="center">
+        <Button
+          color="inherit"
+          variant="outlined"
+          startIcon={<ReplayIcon />}
+          loading={isLoading === "REFETCH"}
+          onClick={refetchData}
         >
-            <LoadingData
-                isLoading={isLoading === "INITIAL"}
-                error={errorType === "API_ERROR" || errorType === "NETWORK_ERROR"}
-                renderActions={renderActions}
-                message={
-                    errorType === "NETWORK_ERROR"
-                        ? "Looks like you're not connected. Try again once you're online."
-                        : ""
-                }
-            />
-            {children}
-        </CityForecastContainer>
+          Retry
+        </Button>
+      </Stack>
     );
+  };
+
+  return (
+    <CityForecastContainer
+      sx={{
+        ...((isLoading === "INITIAL" ||
+          errorType === "API_ERROR" ||
+          errorType === "NETWORK_ERROR") && {
+          overflow: "hidden",
+        }),
+      }}
+    >
+      <LoadingData
+        isLoading={isLoading === "INITIAL"}
+        error={errorType === "API_ERROR" || errorType === "NETWORK_ERROR"}
+        renderActions={renderActions}
+        message={
+          errorType === "NETWORK_ERROR"
+            ? "Looks like you're not connected. Try again once you're online."
+            : ""
+        }
+      />
+      {children}
+    </CityForecastContainer>
+  );
 });
 
 const CityForecastMain = () => {
-    const userSettings = useAtomValue(userSettingsAtom);
-    const unitsRef = useRef(userSettings.units);
+  const userSettings = useAtomValue(userSettingsAtom);
+  const unitsRef = useRef(userSettings.units);
 
-    const cityInfo = useCityInfo();
-    const { handleFetch } = useFetchWeatherData();
+  const cityInfo = useCityInfo();
+  const { handleFetch } = useFetchWeatherData();
 
-    const clearWeatherDataTable = useCallback(async () => {
-        try {
-            await db.weatherData.clear();
-        } catch (err) {
-            console.error(err);
-        }
-    }, []);
+  const clearWeatherDataTable = useCallback(async () => {
+    try {
+      await db.weatherData.clear();
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
 
-    useEffect(() => {
-        if (cityInfo?.id || userSettings?.units !== unitsRef.current) {
-            if (userSettings?.units !== unitsRef.current) {
-                clearWeatherDataTable();
-            }
-            unitsRef.current = userSettings?.units;
+  useEffect(() => {
+    if (cityInfo?.id || userSettings?.units !== unitsRef.current) {
+      if (userSettings?.units !== unitsRef.current) {
+        clearWeatherDataTable();
+      }
+      unitsRef.current = userSettings?.units;
 
-            if (cityInfo?.id) {
-                handleFetch({
-                    id: cityInfo.id,
-                    lat: cityInfo.lat,
-                    lng: cityInfo.lng,
-                    units: userSettings?.units || "metric",
-                });
-            }
-        }
-    }, [
-        cityInfo?.id,
-        cityInfo?.lat,
-        cityInfo?.lng,
-        userSettings?.units,
-        clearWeatherDataTable,
-        handleFetch,
-    ]);
+      if (cityInfo?.id) {
+        handleFetch({
+          id: cityInfo.id,
+          lat: cityInfo.lat,
+          lng: cityInfo.lng,
+          units: userSettings?.units || "metric",
+        });
+      }
+    }
+  }, [
+    cityInfo?.id,
+    cityInfo?.lat,
+    cityInfo?.lng,
+    userSettings?.units,
+    clearWeatherDataTable,
+    handleFetch,
+  ]);
 
-    return (
-        <FetchLoadingData>
-            <Suspense fallback={<LoadingRoute />}>
-                <CurrentMain />
-                <Divider />
-                <HourlyMain />
-                <Divider />
-                <DailyMain />
-            </Suspense>
-        </FetchLoadingData>
-    );
+  return (
+    <FetchLoadingData>
+      <Suspense fallback={<LoadingRoute />}>
+        <CurrentMain />
+        <Divider />
+        <HourlyMain />
+        <Divider />
+        <DailyMain />
+      </Suspense>
+    </FetchLoadingData>
+  );
 };
 
 export default CityForecastMain;
