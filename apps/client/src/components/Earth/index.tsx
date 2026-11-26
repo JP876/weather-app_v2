@@ -21,7 +21,6 @@ const EarthMain = () => {
       onCreated={({ gl }) => {
         gl.toneMapping = NoToneMapping;
         gl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        gl.setClearColor("#000011");
       }}
     >
       <Experince />
