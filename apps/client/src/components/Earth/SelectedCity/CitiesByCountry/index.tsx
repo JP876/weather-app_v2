@@ -9,63 +9,63 @@ import { citiesByCountry } from "../../../../atoms";
 import type { FetchInfoType } from "../../../../atoms/types";
 import type { CityType } from "../../../../types";
 import CitySearch from "./CitySearch";
-import withCatch from "../../../../utils/withCatch";
+import { withCatch } from "@weather-sphere/utils";
 
 const CitiesByCountry = ({ country }: { country?: string }) => {
-    const setCitiesByCountry = useSetAtom(citiesByCountry);
+  const setCitiesByCountry = useSetAtom(citiesByCountry);
 
-    const [fetchCitiesInfo, setFetchCitiesInfo] = useState<FetchInfoType<CityType[]>>({
-        data: null,
-        isLoading: false,
-        error: false,
-    });
+  const [fetchCitiesInfo, setFetchCitiesInfo] = useState<FetchInfoType<CityType[]>>({
+    data: null,
+    isLoading: false,
+    error: false,
+  });
 
-    useEffect(() => {
-        if (country) {
-            (async () => {
-                setFetchCitiesInfo((prevValue) => ({
-                    ...prevValue,
-                    error: false,
-                    isLoading: "INITIAL",
-                }));
+  useEffect(() => {
+    if (country) {
+      (async () => {
+        setFetchCitiesInfo((prevValue) => ({
+          ...prevValue,
+          error: false,
+          isLoading: "INITIAL",
+        }));
 
-                const [error, cities] = await withCatch<CityType[], DexieError>(
-                    db.cities
-                        .filter((city) => city.country === country)
-                        .reverse()
-                        .sortBy("population"),
-                );
+        const [error, cities] = await withCatch<CityType[], DexieError>(
+          db.cities
+            .filter((city) => city.country === country)
+            .reverse()
+            .sortBy("population"),
+        );
 
-                if (error) {
-                    setFetchCitiesInfo({
-                        data: null,
-                        isLoading: false,
-                        error: { type: "INDEXED_DB_ERROR", msg: error.message, cause: error.cause },
-                    });
-                    return;
-                }
-
-                setFetchCitiesInfo({ data: cities, isLoading: false, error: false });
-                setCitiesByCountry(cities);
-            })();
+        if (error) {
+          setFetchCitiesInfo({
+            data: null,
+            isLoading: false,
+            error: { type: "INDEXED_DB_ERROR", msg: error.message, cause: error.cause },
+          });
+          return;
         }
-    }, [country, setCitiesByCountry]);
 
-    useEffect(() => {
-        return () => {
-            setCitiesByCountry(null);
-        };
-    }, [setCitiesByCountry]);
+        setFetchCitiesInfo({ data: cities, isLoading: false, error: false });
+        setCitiesByCountry(cities);
+      })();
+    }
+  }, [country, setCitiesByCountry]);
 
-    return (
-        <Stack gap={2} sx={{ overflow: "auto" }}>
-            <CitySearch
-                cities={fetchCitiesInfo.data || []}
-                isLoading={fetchCitiesInfo.isLoading === "INITIAL"}
-            />
-            <CitiesList isLoading={fetchCitiesInfo.isLoading} />
-        </Stack>
-    );
+  useEffect(() => {
+    return () => {
+      setCitiesByCountry(null);
+    };
+  }, [setCitiesByCountry]);
+
+  return (
+    <Stack gap={2} sx={{ overflow: "auto" }}>
+      <CitySearch
+        cities={fetchCitiesInfo.data || []}
+        isLoading={fetchCitiesInfo.isLoading === "INITIAL"}
+      />
+      <CitiesList isLoading={fetchCitiesInfo.isLoading} />
+    </Stack>
+  );
 };
 
 export default memo(CitiesByCountry);

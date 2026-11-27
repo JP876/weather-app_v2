@@ -5,9 +5,9 @@ import { useLocation } from "wouter";
 
 import { db } from "../../../utils/db";
 import { citiesFetchInfoAtom, favouriteCitiesAtom } from "../../../atoms";
-import withCatch from "../../../utils/withCatch";
 import type { CityType } from "../../../types";
 import FavouriteCitiesTabs from "./FavouriteCitiesTabs";
+import { withCatch } from "@weather-sphere/utils";
 
 const a11yProps = (index: number | string) => {
   return {

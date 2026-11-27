@@ -4,8 +4,7 @@ import { useSetAtom } from "jotai";
 import { citiesFetchInfoAtom } from "../atoms";
 import { db } from "../utils/db";
 import type { CityType } from "../types";
-import withFetch from "../utils/withFetch";
-import withCatch from "../utils/withCatch";
+import { withCatch, withFetch } from "@weather-sphere/utils";
 
 const useFetchCities = () => {
   const controller = useRef<AbortController | null>(null);

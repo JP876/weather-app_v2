@@ -6,7 +6,7 @@ import type { CityType } from "../../../types";
 import { db } from "../../../utils/db";
 import { citiesFetchInfoAtom, selectedCityAtom } from "../../../atoms";
 import calcCoordToPos from "../../../utils/calcCoordToPos";
-import withCatch from "../../../utils/withCatch";
+import { withCatch } from "@weather-sphere/utils";
 
 const isLoadingCitiesAtom = atom((get) => get(citiesFetchInfoAtom).isLoading);
 

@@ -8,18 +8,18 @@ export async function withCatch<T, E = Error>(promise: Promise<T>): Promise<[nul
     });
 }
 
-type WithFetchOptions = {
+type TWithFetchOptions = {
   delay?: number;
 };
 
-export type WithFetchErrors =
+export type TWithFetchErrors =
   { type: "NETWORK_ERROR"; error: Error } | { type: "API_ERROR"; error: Error };
 
-async function withFetch(
+export async function withFetch(
   input: RequestInfo | URL,
   init?: RequestInit,
-  options?: WithFetchOptions,
-): Promise<[null, Response] | [WithFetchErrors, null]> {
+  options?: TWithFetchOptions,
+): Promise<[null, Response] | [TWithFetchErrors, null]> {
   let res: Response | null = null;
 
   try {
@@ -39,5 +39,3 @@ async function withFetch(
 
   return [null, res];
 }
-
-export default withFetch;

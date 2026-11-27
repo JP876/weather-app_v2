@@ -1,5 +1,5 @@
 {
-  "name": "shared-utils",
+  "name": "@weather-sphere/utils",
   "private": true,
   "type": "module",
   "exports": {
@@ -7,8 +7,5 @@
   },
   "scripts": {
     "build": "echo 'no build step'"
-  },
-  "dependencies": {
-    "shared-types": "workspace:*"
   }
 }

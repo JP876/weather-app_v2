@@ -263,6 +263,9 @@ importers:
       '@react-three/fiber':
         specifier: ^9.8.2
         version: 9.8.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@weather-sphere/utils':
+        specifier: workspace:*
+        version: link:../../packages/shared/utils
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -361,6 +364,10 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+
+  packages/shared/types: {}
+
+  packages/shared/utils: {}
 
 packages:
 

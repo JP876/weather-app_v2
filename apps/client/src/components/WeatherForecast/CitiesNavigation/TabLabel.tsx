@@ -5,8 +5,8 @@ import ClearIcon from "@mui/icons-material/Clear";
 
 import { favouriteCitiesAtom } from "../../../atoms";
 import ClampedTextContainer from "../../ui/ClampedTextContainer";
-import withCatch from "../../../utils/withCatch";
 import { db } from "../../../utils/db";
+import { withCatch } from "@weather-sphere/utils";
 
 type TabLabelProps = {
   id: number | string;

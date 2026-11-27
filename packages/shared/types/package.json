@@ -1,5 +1,5 @@
 {
-  "name": "shared/types",
+  "name": "@weather-sphere/types",
   "private": "true",
   "type": "module",
   "exports": {
