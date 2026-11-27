@@ -2,14 +2,15 @@
   "name": "weather-sphere",
   "private": true,
   "scripts": {
-    "start": "node apps/api/dist/index",
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint"
+    "deploy:client": "wrangler pages deploy apps/client/dist --project-name=client",
+    "deploy:server": "wrangler deploy --config apps/server/wrangler.jsonc"
   },
   "devDependencies": {
     "prettier": "^3.8.0",
-    "turbo": "^2.7.5"
+    "turbo": "^2.7.5",
+    "wrangler": "^4.168.0"
   },
   "engines": {
     "node": ">=18"
