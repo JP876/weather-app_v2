@@ -4,9 +4,6 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-27",
   "compatibility_flags": ["nodejs_compat"],
-  "vars": {
-    "MY_VAR": "my-variable",
-  },
   // "kv_namespaces": [
   //   {
   //     "binding": "MY_KV_NAMESPACE",
@@ -31,6 +28,9 @@
   // },
   // "observability": {
   //   "enabled": true,
-  //   "head_sampling_rate": 1
-  // }
+  //   "head_sampling_rate": 1,
+  //   "logs": {
+  //     "enabled": true,
+  //   },
+  // },
 }
