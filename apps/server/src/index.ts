@@ -1,12 +1,15 @@
 import { Hono } from "hono";
+import { csrf } from "hono/csrf";
+import { timeout } from "hono/timeout";
+import { logger } from "hono/logger";
 
-const app = new Hono<{ Bindings: Cloudflare.Env }>();
+import weatherFeature from "./features/weather";
 
-const OPEN_WEATHER_30_API_BASE_URL = "https://api.openweathermap.org/data/3.0/onecall";
-const OPEN_WEATHER_25_API_BASE_URL = "https://api.openweathermap.org/data/2.5/weather";
-
-app.get("/", (c) => {
-  return c.text("Hello Hono!");
-});
+const app = new Hono<{ Bindings: Cloudflare.Env }>()
+  .basePath("/api/v1")
+  .use(csrf())
+  .use(timeout(1_000 * 60 * 2))
+  .use(logger())
+  .route("/weather", weatherFeature);
 
 export default app;

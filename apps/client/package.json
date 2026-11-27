@@ -30,7 +30,8 @@
     "suncalc": "^2.1.4",
     "three": "^0.187.0",
     "wouter": "^3.13.0",
-    "@weather-sphere/utils": "workspace:*"
+    "@weather-sphere/utils": "workspace:*",
+    "@weather-sphere/types": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

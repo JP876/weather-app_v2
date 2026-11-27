@@ -44,7 +44,7 @@ const fetchWeatherData = async (
   signal?: AbortSignal,
 ): Promise<[null, WeatherDataType] | [TWithFetchErrors, null]> => {
   const [error, res] = await withFetch(
-    `/api/v1/weather-forecast?lat=${info.lat}&lng=${info.lng}&units=${info.units}`,
+    `/api/v1/weather/forecast?lat=${info.lat}&lng=${info.lng}&units=${info.units}`,
     { signal },
     { delay: 500 },
   );
