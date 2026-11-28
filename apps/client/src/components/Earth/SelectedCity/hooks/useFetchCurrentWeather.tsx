@@ -22,7 +22,7 @@ const useFetchCurrentWeather = () => {
       }));
 
       const [err, res] = await withFetch(
-        `/api/v1/weather/current?lat=${lat}&lng=${lng}&units=${units.units}`,
+        `/api/v1/weather/forecast?lat=${lat}&lng=${lng}&units=${units.units}&current=true`,
         {},
         { delay: 500 },
       );

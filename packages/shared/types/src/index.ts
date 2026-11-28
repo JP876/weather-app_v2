@@ -101,7 +101,7 @@ export type THourlyWeather = {
   rain?: { ["1h"]: number };
 };
 
-export type WeatherDataType = {
+export type TWeatherData = {
   alerts: TAlert[];
   current: TCurrentWeather;
   daily: TDailyWeather[];
