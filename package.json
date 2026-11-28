@@ -4,16 +4,16 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "deploy:client": "wrangler pages deploy apps/client/dist --project-name=client",
+    "deploy:client": "wrangler pages deploy apps/client/dist --project-name=weather-sphere-client",
     "deploy:server": "wrangler deploy --config apps/server/wrangler.jsonc"
   },
   "devDependencies": {
     "prettier": "^3.8.0",
     "turbo": "^2.7.5",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.169.0"
   },
   "engines": {
     "node": ">=18"
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.23.0"
 }
