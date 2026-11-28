@@ -1,14 +1,11 @@
 import { forwardRef, useEffect } from "react";
-import {
-    DialogContent,
-    DialogTitle,
-    IconButton,
-    Slide,
-    Stack,
-    type SlideProps,
-} from "@mui/material";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
+import Slide, { type SlideProps } from "@mui/material/Slide";
+import Stack from "@mui/material/Stack";
 import CloseIcon from "@mui/icons-material/Close";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 
 import { GlassDialog } from "../../ui/styledComps";
 import {
@@ -17,7 +14,9 @@ import {
     openSettingsAtom,
     userSettingsAtom,
 } from "../../../atoms";
-import SettingsNavigation from "./SettingsNavigation";
+import ConfirmDialog from "./ConfirmDialog";
+import useCloseSettings from "../../../hooks/useCloseSettings";
+import GeneralSettingsMain from "./GeneralSettings";
 
 type SettingsProps = {
     children: React.ReactNode;
@@ -28,14 +27,12 @@ const SlideTransition = forwardRef((props: SlideProps, ref) => {
 });
 
 const SettingsDialog = ({ children }: SettingsProps) => {
-    const [open, setOpen] = useAtom(openSettingsAtom);
+    const open = useAtomValue(openSettingsAtom);
 
     const userSettings = useAtomValue(userSettingsAtom);
     const setGeneralSettings = useSetAtom(generalSettingAtom);
 
-    const onClose = () => {
-        setOpen(false);
-    };
+    const [onClose] = useCloseSettings();
 
     useEffect(() => {
         if (open) {
@@ -55,7 +52,7 @@ const SettingsDialog = ({ children }: SettingsProps) => {
         <GlassDialog
             open={open}
             onClose={onClose}
-            minWidth="50rem"
+            minWidth="48rem"
             slots={{ transition: SlideTransition }}
         >
             <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -73,9 +70,12 @@ const SettingsDialog = ({ children }: SettingsProps) => {
 
 const SettingsMain = () => {
     return (
-        <SettingsDialog>
-            <SettingsNavigation />
-        </SettingsDialog>
+        <>
+            <SettingsDialog>
+                <GeneralSettingsMain />
+            </SettingsDialog>
+            <ConfirmDialog />
+        </>
     );
 };
 

@@ -80,7 +80,7 @@ const PreviewCity = ({ value }: { value: CityItemType }) => {
             <Clock timezone={location.timezone} format="HH:mm dd/MMM/yy" variant="inherit" />
           </Stack>
         );
-      case "none":
+      case "hide":
       default:
         return "";
     }

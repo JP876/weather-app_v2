@@ -3,6 +3,7 @@ import type { AlertProps, SnackbarProps } from "@mui/material";
 export type FetchInfoErrorTypes =
   | "NETWORK_ERROR"
   | "API_ERROR"
+  | "ABORT_ERROR"
   | "INDEXED_DB_ERROR"
   | "API_ERROR_WITH_DB_DATA"
   | "REFETCH_LIMIT_REACHED";
@@ -33,7 +34,7 @@ export type MouseClickActionType = "add" | "navigate";
 export type UnitsType = "metric" | "imperial";
 
 export type CityDescriptionOptions =
-  "city" | "cityiso2" | "countryiso2" | "country" | "coordinates" | "localtime" | "none";
+  "city" | "cityiso2" | "countryiso2" | "country" | "coordinates" | "localtime" | "hide";
 
 export type CityItemType = {
   flag: "show" | "hide";
@@ -53,11 +54,11 @@ export type GeneralSettingsType = {
 };
 
 export type UserSettingsType = GeneralSettingsType & {
-  daily: {
+  daily?: {
     list: boolean;
     graph: boolean;
   };
-  hourly: {
+  hourly?: {
     cards: boolean;
     graph: boolean;
   };
