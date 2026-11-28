@@ -54,7 +54,7 @@ const fetchWeatherData = async (
   const [err, data] = await withCatch<{ results: WeatherDataType }>(res.json());
 
   if (err) {
-    let type: WithFetchErrors["type"] = "API_ERROR";
+    let type: TWithFetchErrors["type"] = "API_ERROR";
     if (err.name === "AbortError") {
       type = "ABORT_ERROR";
     }
