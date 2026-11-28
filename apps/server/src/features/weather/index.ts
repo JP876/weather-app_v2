@@ -62,7 +62,7 @@ const weatherFeature = new Hono<{ Bindings: Cloudflare.Env }>().get(
 
     const cacheKey = `${current ? "weather_current_data" : "weather_forecast_data"}-${lat}/${lng}/${units}`;
     const [_, cacheResult] = await withCatch(
-      c.env.WEATHER_CACHE.get<TCachedForecast>(cacheKey, { type: "json" }),
+      c.env.WEATHER_APP_CACHE.get<TCachedForecast>(cacheKey, { type: "json" }),
     );
 
     if (isCachedForecast(cacheResult) && cacheResult.expiresAt > Date.now()) {
@@ -85,7 +85,7 @@ const weatherFeature = new Hono<{ Bindings: Cloudflare.Env }>().get(
       data: data,
     };
 
-    const cacheWrite = c.env.WEATHER_CACHE.put(cacheKey, JSON.stringify(entry), {
+    const cacheWrite = c.env.WEATHER_APP_CACHE.put(cacheKey, JSON.stringify(entry), {
       expirationTtl: CACHE_TTL_SECONDS,
     }).catch((error) => {
       console.error("Forecast KV write failed:", error);
