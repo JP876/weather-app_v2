@@ -6,6 +6,7 @@ import { logger } from "hono/logger";
 import { rateLimiter } from "hono-rate-limiter";
 
 import weatherFeature from "./features/weather";
+import worldCitiesFeature from "./features/worldcities";
 
 const app = new Hono<{ Bindings: Cloudflare.Env }>()
   .basePath("/api/v1")
@@ -19,6 +20,7 @@ const app = new Hono<{ Bindings: Cloudflare.Env }>()
     }),
   )
   .use(logger())
-  .route("/weather", weatherFeature);
+  .route("/weather", weatherFeature)
+  .route("/worldcities", worldCitiesFeature);
 
 export default app;

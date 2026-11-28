@@ -1,3 +1,5 @@
+import Papa, { type ParseConfig, type ParseResult } from "papaparse";
+
 export async function withCatch<T, E = Error>(promise: Promise<T>): Promise<[null, T] | [E, null]> {
   return promise
     .then((data) => {
@@ -38,4 +40,20 @@ export async function withFetch(
   }
 
   return [null, res];
+}
+
+export async function readCSVFile<T>(
+  csvString: string,
+  options?: Omit<ParseConfig<T, string>, "complete" | "error">,
+): Promise<ParseResult<T>> {
+  return new Promise((resolve, reject) => {
+    return Papa.parse<T>(csvString, {
+      header: true,
+      dynamicTyping: true,
+      skipEmptyLines: true,
+      ...options,
+      complete: (results: ParseResult<T>) => resolve(results),
+      error: (err: Error) => reject(err),
+    });
+  });
 }
