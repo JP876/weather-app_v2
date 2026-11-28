@@ -1,5 +1,5 @@
 {
-  "name": "server",
+  "name": "weather-sphere-api",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
