@@ -9,6 +9,7 @@
     "build": "echo 'no build step'"
   },
   "dependencies": {
+    "@photostructure/tz-lookup": "^11.8.0",
     "papaparse": "^5.7.1"
   },
   "devDependencies": {

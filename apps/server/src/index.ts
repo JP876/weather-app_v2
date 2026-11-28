@@ -10,6 +10,7 @@ import worldCitiesFeature from "./features/worldcities";
 
 const app = new Hono<{ Bindings: Cloudflare.Env }>()
   .basePath("/api/v1")
+  // Middlewares
   .use(csrf())
   .use(timeout(1_000 * 60 * 2))
   .use(secureHeaders())
@@ -20,6 +21,7 @@ const app = new Hono<{ Bindings: Cloudflare.Env }>()
     }),
   )
   .use(logger())
+  // Routes
   .route("/weather", weatherFeature)
   .route("/worldcities", worldCitiesFeature);
 

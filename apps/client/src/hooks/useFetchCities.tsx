@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useSetAtom } from "jotai";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { citiesFetchInfoAtom } from "../atoms";
-import { db } from "../utils/db";
-import type { CityType } from "../types";
 import { withCatch, withFetch } from "@weather-sphere/utils";
+import { citiesFetchInfoAtom } from "../atoms";
+import type { CityType } from "../types";
+import { db } from "../utils/db";
 
 const useFetchCities = () => {
   const controller = useRef<AbortController | null>(null);

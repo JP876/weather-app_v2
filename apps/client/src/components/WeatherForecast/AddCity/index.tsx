@@ -8,33 +8,33 @@ import CityList from "./CityList";
 import LoadingData from "../../ui/Feedback/LoadingData";
 
 const FetchLoadingData = () => {
-    const { isLoading, error } = useAtomValue(citiesFetchInfoAtom);
+  const { isLoading, error } = useAtomValue(citiesFetchInfoAtom);
 
-    useEffect(() => {
-        const routesContainer = document.getElementById("forecast-routes-container");
+  useEffect(() => {
+    const routesContainer = document.getElementById("forecast-routes-container");
 
-        if (routesContainer) {
-            routesContainer.style.overflow = isLoading || !!error ? "hidden" : "auto";
-            routesContainer.style.pointerEvents = isLoading || !!error ? "none" : "all";
-        }
-    }, [error, isLoading]);
+    if (routesContainer) {
+      routesContainer.style.overflow = isLoading || !!error ? "hidden" : "auto";
+      routesContainer.style.pointerEvents = isLoading || !!error ? "none" : "all";
+    }
+  }, [error, isLoading]);
 
-    return <LoadingData isLoading={isLoading === "INITIAL"} error={!!error} />;
+  return <LoadingData isLoading={isLoading === "INITIAL"} error={!!error} />;
 };
 
 const AddCityMain = () => {
-    return (
-        <Stack>
-            <FetchLoadingData />
-            <Box id="city-search-container" sx={{ p: 2 }}>
-                <CitySearch />
-            </Box>
-            <Divider sx={{ mx: 2 }} />
-            <Box sx={{ overflow: "hidden" }}>
-                <CityList />
-            </Box>
-        </Stack>
-    );
+  return (
+    <Stack>
+      <FetchLoadingData />
+      <Box id="city-search-container" sx={{ p: 2 }}>
+        <CitySearch />
+      </Box>
+      <Divider sx={{ mx: 2 }} />
+      <Box sx={{ overflow: "hidden" }}>
+        <CityList />
+      </Box>
+    </Stack>
+  );
 };
 
 export default AddCityMain;

@@ -1,4 +1,5 @@
 import Papa, { type ParseConfig, type ParseResult } from "papaparse";
+import tzLookup from "@photostructure/tz-lookup";
 
 export async function withCatch<T, E = Error>(promise: Promise<T>): Promise<[null, T] | [E, null]> {
   return promise
@@ -57,3 +58,5 @@ export async function readCSVFile<T>(
     });
   });
 }
+
+export const findTimezone = (lat: number, lng: number) => tzLookup(lat, lng);

@@ -11,48 +11,48 @@ import CityListItem from "./CityListItem";
 export const LIST_ID = "cities_list_all";
 
 const CityList = () => {
-    const { isLoading, error } = useAtomValue(citiesFetchInfoAtom);
-    const filteredCities = useAtomValue(filteredCitiesAtom);
+  const { isLoading, error } = useAtomValue(citiesFetchInfoAtom);
+  const filteredCities = useAtomValue(filteredCitiesAtom);
 
-    const { height } = useCityListHeight();
+  const { height } = useCityListHeight();
 
-    const listStyle = useMemo<React.CSSProperties>(() => {
-        return {
-            padding: "1rem",
-            overflow: "auto",
-            scrollbarWidth: "thin",
-            scrollBehavior: "smooth",
-            scrollMargin: 0,
-        };
-    }, []);
+  const listStyle = useMemo<React.CSSProperties>(() => {
+    return {
+      padding: "1rem",
+      overflow: "auto",
+      scrollbarWidth: "thin",
+      scrollBehavior: "smooth",
+      scrollMargin: 0,
+    };
+  }, []);
 
-    const rowRenderer = useCallback(({ index, key, style }: ListRowProps) => {
-        return (
-            <Box key={key} style={style}>
-                <CityListItem index={index} />
-            </Box>
-        );
-    }, []);
-
-    if (isLoading || !!error || filteredCities === null) {
-        return <CityListSkeleton />;
-    }
-
+  const rowRenderer = useCallback(({ index, key, style }: ListRowProps) => {
     return (
-        <AutoSizer disableHeight>
-            {({ width }) => (
-                <List
-                    id={LIST_ID}
-                    width={width}
-                    height={height || 720}
-                    rowCount={filteredCities.length}
-                    rowHeight={64}
-                    rowRenderer={rowRenderer}
-                    style={listStyle}
-                />
-            )}
-        </AutoSizer>
+      <Box key={key} style={style}>
+        <CityListItem index={index} />
+      </Box>
     );
+  }, []);
+
+  if (isLoading || !!error || filteredCities === null) {
+    return <CityListSkeleton />;
+  }
+
+  return (
+    <AutoSizer disableHeight>
+      {({ width }) => (
+        <List
+          id={LIST_ID}
+          width={width}
+          height={height || 720}
+          rowCount={filteredCities.length}
+          rowHeight={64}
+          rowRenderer={rowRenderer}
+          style={listStyle}
+        />
+      )}
+    </AutoSizer>
+  );
 };
 
 export default CityList;
