@@ -6,7 +6,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "echo 'no build step'"
+    "build": "echo 'no build step'",
+    "generate:cities": "node src/scripts/generateCities.mjs"
   },
   "dependencies": {
     "@photostructure/tz-lookup": "^11.8.0",

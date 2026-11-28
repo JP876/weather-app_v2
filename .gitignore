@@ -39,3 +39,5 @@ yarn-error.log*
 .agent
 .wrangler
 .dev.vars
+
+apps/client/public/data/cities*

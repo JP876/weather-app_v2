@@ -1,9 +1,9 @@
 import { useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
+import { type TCity } from "@weather-sphere/types";
 import { withCatch, withFetch } from "@weather-sphere/utils";
 import { citiesFetchInfoAtom } from "../atoms";
-import type { CityType } from "../types";
 import { db } from "../utils/db";
 
 const useFetchCities = () => {
@@ -23,7 +23,7 @@ const useFetchCities = () => {
     const abortController = new AbortController();
     controller.current = abortController;
 
-    const [err, res] = await withFetch("/api/v1/worldcities", {
+    const [err, res] = await withFetch("/data/cities.v1.json", {
       signal: abortController.signal,
     });
 
@@ -37,12 +37,12 @@ const useFetchCities = () => {
       return null;
     }
 
-    const data = (await res.json()) as { results: CityType[] };
+    const data = (await res.json()) as TCity[];
 
-    setCitiesFetchInfo({ data: data.results, isLoading: false, error: false });
-    await withCatch(db.cities.bulkAdd(data.results));
+    setCitiesFetchInfo({ data: data, isLoading: false, error: false });
+    await withCatch(db.cities.bulkAdd(data));
 
-    return data.results;
+    return data;
   }, [setCitiesFetchInfo]);
 
   useEffect(() => {

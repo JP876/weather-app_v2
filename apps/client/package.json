@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && pnpm run generate:cities && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "generate:cities": "pnpm -F @weather-sphere/utils generate:cities"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
