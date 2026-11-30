@@ -4,14 +4,16 @@ import { ErrorBoundary } from "react-error-boundary";
 
 import useFetchCities from "./hooks/useFetchCities";
 import HeaderMain from "./components/Header";
-import FooterMain from "./components/Footer";
-import WeatherForecast from "./components/WeatherForecast";
 import SnackbarContainer from "./components/ui/Feedback/SnackbarContainer";
 import { GRID_GAP, NUM_OF_COLUMNS } from "./consts";
 import useSnackbar from "./hooks/useSnackbar";
+import { FooterContainer } from "./components/Footer/styledComps";
+import { WeatherForecastContainer } from "./components/WeatherForecast/stlyedComps";
 
 const EarthMain = lazy(() => import("./components/Earth"));
 const SelectedCityMain = lazy(() => import("./components/Earth/SelectedCity"));
+const FooterMain = lazy(() => import("./components/Footer"));
+const WeatherForecast = lazy(() => import("./components/WeatherForecast"));
 
 const AppContainer = (props: BoxProps) => <Box component="main" {...props} />;
 
@@ -99,7 +101,9 @@ const App = () => {
       <SnackbarContainer />
 
       <HeaderMain />
-      <WeatherForecast />
+      <Suspense fallback={<WeatherForecastContainer />}>
+        <WeatherForecast />
+      </Suspense>
 
       <Earth />
 
@@ -107,7 +111,9 @@ const App = () => {
         <SelectedCityMain />
       </Suspense>
 
-      <FooterMain />
+      <Suspense fallback={<FooterContainer component="footer" onlyTopShadow />}>
+        <FooterMain />
+      </Suspense>
     </Main>
   );
 };

@@ -8,6 +8,7 @@ import { citiesFetchInfoAtom, favouriteCitiesAtom } from "../../../atoms";
 import FavouriteCitiesTabs from "./FavouriteCitiesTabs";
 import { withCatch } from "@weather-sphere/utils";
 import type { TCity } from "@weather-sphere/types";
+import useSnackbar from "../../../hooks/useSnackbar";
 
 const a11yProps = (index: number | string) => {
   return {
@@ -18,6 +19,20 @@ const a11yProps = (index: number | string) => {
 
 const isLoadingCitiesAtom = atom((get) => get(citiesFetchInfoAtom).isLoading);
 
+const getFavouriteCities = async () => {
+  return withCatch<TCity[]>(
+    new Promise((resolve, reject) => {
+      try {
+        const cities = localStorage.getItem("favouriteCities");
+        if (!cities) throw new Error("Favourite cities not found");
+        resolve(JSON.parse(cities));
+      } catch (err) {
+        reject(err);
+      }
+    }),
+  );
+};
+
 const CitiesNavigation = () => {
   const justMounted = useRef(true);
 
@@ -25,6 +40,7 @@ const CitiesNavigation = () => {
   const [favouriteCities, setFavouriteCities] = useAtom(favouriteCitiesAtom);
 
   const [path, navigate] = useLocation();
+  const { openSnackbar } = useSnackbar();
 
   const cId = path.split("/")?.[1];
   const isFavourite = (() => {
@@ -66,21 +82,42 @@ const CitiesNavigation = () => {
   };
 
   useEffect(() => {
-    if (!isCitiesLoading && Array.isArray(favouriteCities) && cId && justMounted.current) {
-      if (isFavourite === false) {
-        (async () => {
-          const [error, city] = await withCatch(db.cities.where("id").equals(+cId).toArray());
+    if (!isCitiesLoading && justMounted.current) {
+      justMounted.current = false;
 
-          if (!error && city[0]?.id) {
-            setFavouriteCities((prevValue) => [...(prevValue || []), { ...city[0] }]);
+      if (cId === undefined || cId === null) {
+        return;
+      }
+
+      (async () => {
+        const [err, favCities] = await getFavouriteCities();
+        const isFavourite = (favCities || []).some((c) => c.id.toString() === cId);
+
+        if (!isFavourite || err) {
+          const [_, city] = await withCatch(db.cities.where("id").equals(+cId).first());
+
+          if (city) {
+            setFavouriteCities((prevValue) => {
+              const nextValue = [...(prevValue || []), { ...city }];
+              const cityIds = new Set(nextValue.map((c) => c.id));
+              return [...cityIds].map((id) => nextValue.find((c) => c.id === id)!);
+            });
+            openSnackbar({
+              severity: "success",
+              message: `${city.city} (${city.country}) wasn't in your favorites, so we've added it.`,
+            });
           } else {
             navigate("/", { replace: true });
+            openSnackbar({
+              severity: "warning",
+              message:
+                "We couldn't find that city. The link may be incorrect or the city may no longer be available.",
+            });
           }
-        })();
-      }
-      justMounted.current = false;
+        }
+      })();
     }
-  }, [cId, favouriteCities, isCitiesLoading, isFavourite, navigate, setFavouriteCities]);
+  }, [cId, isCitiesLoading, navigate, setFavouriteCities, openSnackbar]);
 
   return (
     <Box

@@ -69,7 +69,7 @@ export const filteredCitiesAtom = atom((get) => {
   return fuse.search({ $or: [{ city: value }, { country: value }] }).map((el) => ({ ...el.item }));
 });
 
-export const favouriteCitiesAtom = atomWithStorage<TCity[] | null>("favouriteCities", null);
+export const favouriteCitiesAtom = atomWithStorage<TCity[] | null>("favouriteCities", []);
 
 export const snackbarAtom = atom<Types.SnackbarAtomType>({ open: false, message: "" });
 
