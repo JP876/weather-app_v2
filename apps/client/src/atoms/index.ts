@@ -3,8 +3,7 @@ import { atomWithStorage } from "jotai/utils";
 import type { Vector3 } from "three";
 import Fuse from "fuse.js";
 
-import type { CityType } from "../types";
-import type { WeatherDataType } from "../types/weatherdata";
+import type { TWeatherData, TCity } from "@weather-sphere/types";
 import * as Types from "./types";
 
 const initialFetchInfo: { data: null; isLoading: false; error: false } = {
@@ -13,8 +12,8 @@ const initialFetchInfo: { data: null; isLoading: false; error: false } = {
   error: false,
 };
 
-export const citiesFetchInfoAtom = atom<Types.FetchInfoType<CityType[]>>(initialFetchInfo);
-export const weatherFetchInfoAtom = atom<Types.FetchInfoType<WeatherDataType>>(initialFetchInfo);
+export const citiesFetchInfoAtom = atom<Types.FetchInfoType<TCity[]>>(initialFetchInfo);
+export const weatherFetchInfoAtom = atom<Types.FetchInfoType<TWeatherData>>(initialFetchInfo);
 
 export const lastTimeUpdatedAtom = atom((get) => {
   const data = get(weatherFetchInfoAtom).data;
@@ -44,10 +43,10 @@ export const currentWeatherDataAtom = atom((get) => {
 
 export const searchValueAtom = atom("");
 
-let fuse: Fuse<CityType> | null = null;
+let fuse: Fuse<TCity> | null = null;
 
-const setFuse = (data: CityType[]) => {
-  return new Fuse<CityType>(data, {
+const setFuse = (data: TCity[]) => {
+  return new Fuse<TCity>(data, {
     includeScore: true,
     includeMatches: true,
     threshold: 0.5,
@@ -70,7 +69,7 @@ export const filteredCitiesAtom = atom((get) => {
   return fuse.search({ $or: [{ city: value }, { country: value }] }).map((el) => ({ ...el.item }));
 });
 
-export const favouriteCitiesAtom = atomWithStorage<CityType[] | null>("favouriteCities", null);
+export const favouriteCitiesAtom = atomWithStorage<TCity[] | null>("favouriteCities", null);
 
 export const snackbarAtom = atom<Types.SnackbarAtomType>({ open: false, message: "" });
 
@@ -97,8 +96,8 @@ export const userSettingsAtom = atomWithStorage<Types.UserSettingsType>("setting
   ...generalSettings,
 });
 
-export const selectedCityAtom = atom<(CityType & { position: Vector3 }) | null>(null);
-export const citiesByCountry = atom<CityType[] | null>(null);
+export const selectedCityAtom = atom<(TCity & { position: Vector3 }) | null>(null);
+export const citiesByCountry = atom<TCity[] | null>(null);
 
 export const openSettingsAtom = atom(false);
 export const openConfirmSettingsAtom = atom(false);

@@ -7,13 +7,13 @@ import LocationCityIcon from "@mui/icons-material/LocationCity";
 import type { DexieError } from "dexie";
 
 import type { CityDescriptionOptions, CityItemType } from "../../../../../atoms/types";
-import type { CityType } from "../../../../../types";
 import { db } from "../../../../../utils/db";
 import ClampedTextContainer from "../../../../ui/ClampedTextContainer";
 import Clock from "../../../../ui/Clock";
 import { CityListItemSkeleton } from "../../../../WeatherForecast/AddCity/CityListSkeleton";
 import useSnackbar from "../../../../../hooks/useSnackbar";
 import { withCatch } from "@weather-sphere/utils";
+import type { TCity } from "@weather-sphere/types";
 
 const CityContainer = styled(Stack)(({ theme }) => ({
   height: "3.6rem",
@@ -28,12 +28,12 @@ const CityContainer = styled(Stack)(({ theme }) => ({
 
 const PreviewCity = ({ value }: { value: CityItemType }) => {
   const justMounted = useRef(true);
-  const [randomCity, setRandomCity] = useState<CityType | null>(null);
+  const [randomCity, setRandomCity] = useState<TCity | null>(null);
 
   const { openSnackbar } = useSnackbar();
 
   const fetchRandomCity = useCallback(async () => {
-    const [error, city] = await withCatch<CityType[], DexieError>(
+    const [error, city] = await withCatch<TCity[], DexieError>(
       db.cities.filter((city) => +city.population > 100_000).toArray(),
     );
 
@@ -51,7 +51,7 @@ const PreviewCity = ({ value }: { value: CityItemType }) => {
     return [null, city[randomNum]];
   }, [openSnackbar]);
 
-  const getValue = (location: CityType | null, key: CityDescriptionOptions) => {
+  const getValue = (location: TCity | null, key: CityDescriptionOptions) => {
     if (!location) return "";
 
     switch (key) {

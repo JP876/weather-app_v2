@@ -4,7 +4,6 @@ import { BackSide, Color, LinearSRGBColorSpace, SRGBColorSpace, Uniform } from "
 import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 
-import type { CityType } from "../../../types";
 import useSunPosition from "../hooks/useSunPosition";
 import useCoordinates from "../hooks/useCoordinates";
 import {
@@ -18,6 +17,7 @@ import atmosphereFragmentShader from "../shaders/atmosphere/fragment.glsl";
 import atmosphereVertexShader from "../shaders/atmosphere/vertex.glsl";
 import fragmentShader from "../shaders/earth/fragment.glsl";
 import vertexShader from "../shaders/earth/vertex.glsl";
+import type { TCity } from "@weather-sphere/types";
 
 type EarthMeshType = Mesh<SphereGeometry, ShaderMaterial>;
 
@@ -25,7 +25,7 @@ const EarthModelMain = () => {
   const earthMeshRef = useRef<EarthMeshType | null>(null);
   const atmosphereMeshRef = useRef<EarthMeshType | null>(null);
 
-  const cityRef = useRef<CityType | null>(null);
+  const cityRef = useRef<TCity | null>(null);
 
   const earthDayTexture = useTexture("./earth/day.jpg", (texture) => {
     texture.colorSpace = SRGBColorSpace;

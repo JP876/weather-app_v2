@@ -1,12 +1,12 @@
 import { useCallback, useState } from "react";
 
 import type { FetchInfoType } from "../../../../atoms/types";
-import type { CurrentWeatherDataType } from "../../../../types/weatherdata";
 import useMeasurementUnits from "../../../../hooks/useMeasurementUnits";
 import { withFetch } from "@weather-sphere/utils";
+import type { TCurrentWeatherData } from "@weather-sphere/types";
 
 const useFetchCurrentWeather = () => {
-  const [fetchWeatherInfo, setFetchWeatherInfo] = useState<FetchInfoType<CurrentWeatherDataType>>({
+  const [fetchWeatherInfo, setFetchWeatherInfo] = useState<FetchInfoType<TCurrentWeatherData>>({
     data: null,
     isLoading: false,
     error: false,
@@ -37,7 +37,7 @@ const useFetchCurrentWeather = () => {
         return null;
       }
 
-      const data = (await res.json()) as { results: CurrentWeatherDataType };
+      const data = (await res.json()) as { results: TCurrentWeatherData };
       setFetchWeatherInfo({ data: data.results, isLoading: false, error: false });
     },
     [units],

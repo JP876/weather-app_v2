@@ -5,9 +5,9 @@ import { useLocation } from "wouter";
 
 import { db } from "../../../utils/db";
 import { citiesFetchInfoAtom, favouriteCitiesAtom } from "../../../atoms";
-import type { CityType } from "../../../types";
 import FavouriteCitiesTabs from "./FavouriteCitiesTabs";
 import { withCatch } from "@weather-sphere/utils";
+import type { TCity } from "@weather-sphere/types";
 
 const a11yProps = (index: number | string) => {
   return {
@@ -44,8 +44,8 @@ const CitiesNavigation = () => {
   const favCities = useMemo(() => {
     if (!Array.isArray(favouriteCities) || favouriteCities.length === 0) return [];
 
-    let result: (CityType & { left: number; width: number })[] = [];
-    let city: CityType | null = null;
+    let result: (TCity & { left: number; width: number })[] = [];
+    let city: TCity | null = null;
     let width = 99.2; // first element width -> add city tab
     let left = 0; // first element position -> add city tab
 

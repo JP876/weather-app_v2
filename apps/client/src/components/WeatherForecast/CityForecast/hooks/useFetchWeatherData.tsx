@@ -2,13 +2,12 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useSetAtom } from "jotai";
 import type { DexieError } from "dexie";
 
-import type { CityType } from "../../../../types";
 import { weatherFetchInfoAtom } from "../../../../atoms";
-import type { WeatherDataType } from "../../../../types/weatherdata";
 import { db } from "../../../../utils/db";
 import type { FetchInfoError, UnitsType } from "../../../../atoms/types";
 import { withCatch, withFetch, type TWithFetchErrors } from "@weather-sphere/utils";
 import { REFETCH_LIMIT } from "../../../../consts";
+import type { TCity, TWeatherData } from "@weather-sphere/types";
 
 type GetWeatherDataFromDBOptions = {
   cityId: number;
@@ -23,15 +22,15 @@ type FetchWeatherDataOptions = {
 type UpdateWeatherDataDBOptions = {
   hasData: boolean;
   cityId: number;
-  weatherData: WeatherDataType;
+  weatherData: TWeatherData;
 };
 
-type FetchParamsType = { units: UnitsType } & Pick<CityType, "id" | "lat" | "lng">;
+type FetchParamsType = { units: UnitsType } & Pick<TCity, "id" | "lat" | "lng">;
 
 const getWeatherDataFromDB = async ({
   cityId,
-}: GetWeatherDataFromDBOptions): Promise<[DexieError, false] | [null, WeatherDataType]> => {
-  const [error, results] = await withCatch<WeatherDataType[], DexieError>(
+}: GetWeatherDataFromDBOptions): Promise<[DexieError, false] | [null, TWeatherData]> => {
+  const [error, results] = await withCatch<TWeatherData[], DexieError>(
     db.weatherData.where("id").equals(cityId).toArray(),
   );
 
@@ -42,7 +41,7 @@ const getWeatherDataFromDB = async ({
 const fetchWeatherData = async (
   info: FetchWeatherDataOptions,
   signal?: AbortSignal,
-): Promise<[null, WeatherDataType] | [TWithFetchErrors, null]> => {
+): Promise<[null, TWeatherData] | [TWithFetchErrors, null]> => {
   const [error, res] = await withFetch(
     `/api/v1/weather/forecast?lat=${info.lat}&lng=${info.lng}&units=${info.units}`,
     { signal },
@@ -51,7 +50,7 @@ const fetchWeatherData = async (
 
   if (error) return [error, null];
 
-  const [err, data] = await withCatch<{ results: WeatherDataType }>(res.json());
+  const [err, data] = await withCatch<{ results: TWeatherData }>(res.json());
 
   if (err) {
     let type: TWithFetchErrors["type"] = "API_ERROR";
@@ -92,7 +91,7 @@ const useFetchWeatherData = () => {
     async ({
       units,
       ...cityInfo
-    }: FetchParamsType): Promise<[FetchInfoError, null] | [null, WeatherDataType]> => {
+    }: FetchParamsType): Promise<[FetchInfoError, null] | [null, TWeatherData]> => {
       const cityId = +cityInfo.id;
       controller.current = new AbortController();
 
@@ -153,7 +152,7 @@ const useFetchWeatherData = () => {
     async ({
       units,
       ...cityInfo
-    }: FetchParamsType): Promise<[FetchInfoError, null] | [null, WeatherDataType]> => {
+    }: FetchParamsType): Promise<[FetchInfoError, null] | [null, TWeatherData]> => {
       const cityId = +cityInfo.id;
       controller.current = new AbortController();
 
