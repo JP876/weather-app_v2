@@ -21,7 +21,7 @@ const a11yProps = (index: number | string) => {
 const isLoadingCitiesAtom = atom((get) => get(citiesFetchInfoAtom).isLoading);
 
 const CitiesNavigation = () => {
-  const justMounted = useRef(true);
+  const justMounte = useRef(true);
 
   const isCitiesLoading = useAtomValue(isLoadingCitiesAtom);
   const favouriteCities = useAtomValue(favouriteCitiesAtom);

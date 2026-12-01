@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { Box, CssBaseline, styled, type BoxProps } from "@mui/material";
+import { Box, CssBaseline, Stack, styled, Typography, type BoxProps } from "@mui/material";
 import { ErrorBoundary } from "react-error-boundary";
+import ErrorIcon from "@mui/icons-material/Error";
 
 import useFetchCities from "./hooks/useFetchCities";
 import HeaderMain from "./components/Header";
@@ -71,6 +72,29 @@ const Earth = () => {
   );
 };
 
+const WeatherForecastFallback = () => {
+  return (
+    <WeatherForecastContainer
+      sx={{ display: "flex", justifyContent: "center", alignItems: "center" }}
+    >
+      <Stack
+        sx={{
+          gap: 2,
+          paddingInline: 4,
+          alignItems: "center",
+          textAlign: "center",
+          textWrap: "balance",
+        }}
+      >
+        <ErrorIcon fontSize="large" color="error" />
+        <Typography variant="subtitle1">
+          The weather forecast failed to load. Refresh the page to try again.
+        </Typography>
+      </Stack>
+    </WeatherForecastContainer>
+  );
+};
+
 const App = () => {
   const justMounted = useRef(true);
 
@@ -101,9 +125,11 @@ const App = () => {
       <SnackbarContainer />
 
       <HeaderMain />
-      <Suspense fallback={<WeatherForecastContainer />}>
-        <WeatherForecast />
-      </Suspense>
+      <ErrorBoundary fallback={<WeatherForecastFallback />}>
+        <Suspense fallback={<WeatherForecastContainer />}>
+          <WeatherForecast />
+        </Suspense>
+      </ErrorBoundary>
 
       <Earth />
 
