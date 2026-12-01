@@ -3,9 +3,7 @@
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "dev": "turbo run dev",
-    "deploy:client": "wrangler pages deploy apps/client/dist --project-name=weather-sphere-client",
-    "deploy:server": "wrangler deploy --config apps/server/wrangler.jsonc"
+    "dev": "turbo run dev"
   },
   "devDependencies": {
     "prettier": "^3.8.0",
