@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readCSVFile, findTimezone, withCatch } from "../index.ts";
+import { TCity } from "@weather-sphere/types";
 
 const repoRoot = new URL("../../../../../", import.meta.url);
 const inputFile = new URL("data/worldcities.csv", repoRoot);
@@ -11,10 +12,14 @@ const outputFile = new URL("apps/client/public/data/cities.v1.json", repoRoot);
 (async () => {
   const csv = await readFile(inputFile, "utf-8");
   const [parsedError, parsed] = await withCatch(
-    readCSVFile(csv, { header: true, skipEmptyLines: "greedy" }),
+    readCSVFile<TCity>(csv, { header: true, skipEmptyLines: "greedy" }),
   );
 
-  if (parsedError || parsed.errors.length > 0) {
+  if (parsedError) {
+    throw new Error("CSV file parse error");
+  }
+
+  if (parsed && parsed.errors.length > 0) {
     throw new Error((parsed.errors || []).map((err) => err?.message).join("\n"));
   }
 

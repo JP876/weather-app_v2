@@ -9,11 +9,12 @@
   },
   "devDependencies": {
     "prettier": "^3.8.0",
+    "tsup": "^9.0.0",
     "turbo": "^2.7.5",
     "wrangler": "^4.169.0"
   },
   "engines": {
     "node": ">=18"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.25.1"
 }

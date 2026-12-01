@@ -5,15 +5,22 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "echo 'no build step'",
-    "generate:cities": "node src/scripts/generateCities.mjs"
+    "type-check": "tsc --noEmit",
+    "build": "pnpm type-check && tsup",
+    "generate:cities": "node dist/scripts/generateCities.js"
   },
   "dependencies": {
     "@photostructure/tz-lookup": "^11.8.0",
     "papaparse": "^5.7.1"
   },
   "devDependencies": {
-    "@types/papaparse": "^5.5.2"
+    "@types/papaparse": "^5.5.2",
+    "@weather-sphere/types": "workspace:*",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3"
   }
 }

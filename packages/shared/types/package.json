@@ -6,6 +6,10 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "echo 'no build step'"
+    "type-check": "tsc --noEmit",
+    "build": "pnpm type-check && pnpm tsc"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
   }
 }
