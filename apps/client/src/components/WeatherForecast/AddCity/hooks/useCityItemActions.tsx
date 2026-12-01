@@ -1,17 +1,24 @@
-import { useAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useLocation } from "wouter";
 
-import { favouriteCitiesAtom } from "../../../../atoms";
-import { db } from "../../../../utils/db";
+import type { TCity } from "@weather-sphere/types";
+import {
+  addFavouriteCityAtom,
+  favouriteCitiesAtom,
+  removeFavouriteCityAtom,
+} from "../../../../atoms";
 import { FAV_CITY_LIMIT } from "../../../../consts";
 import useSnackbar from "../../../../hooks/useSnackbar";
-import type { TCity } from "@weather-sphere/types";
+import { db } from "../../../../utils/db";
 
 const useCityItemActions = (cityInfo: TCity | null) => {
-  const [favouriteCities, setFavouriteCities] = useAtom(favouriteCitiesAtom);
+  const favouriteCities = useAtomValue(favouriteCitiesAtom);
   const isFavourite = (favouriteCities || []).some((city) => {
     return city?.id ? city.id.toString() === cityInfo?.id.toString() : false;
   });
+
+  const addFavouriteCity = useSetAtom(addFavouriteCityAtom);
+  const removeFavouriteCity = useSetAtom(removeFavouriteCityAtom);
 
   const [, navigate] = useLocation();
   const { openSnackbar } = useSnackbar();
@@ -43,7 +50,7 @@ const useCityItemActions = (cityInfo: TCity | null) => {
 
     if (!isFavourite) {
       if (!checkLimit()) return;
-      setFavouriteCities((prevValue) => [...(prevValue || []), cityInfo]);
+      addFavouriteCity(cityInfo);
     }
     setTimeout(() => navigate(`/${cityInfo.id}`, { transition: true }), 0);
   };
@@ -54,17 +61,16 @@ const useCityItemActions = (cityInfo: TCity | null) => {
       return;
     }
 
-    if (!isFavourite) {
-      if (!checkLimit()) return;
+    if (!isFavourite && !checkLimit()) {
+      return;
     }
 
-    setFavouriteCities((prevValue) => {
-      if (isFavourite) {
-        deleteDataFromDB(+cityInfo.id);
-        return (prevValue || []).filter((city) => city.id.toString() !== cityInfo.id.toString());
-      }
-      return [...(prevValue || []), cityInfo];
-    });
+    if (isFavourite) {
+      deleteDataFromDB(+cityInfo.id);
+      removeFavouriteCity(cityInfo.id.toString());
+    } else {
+      addFavouriteCity(cityInfo);
+    }
   };
 
   return { favouriteCities, isFavourite, navigateToFavouriteCity, saveFavouriteCity };

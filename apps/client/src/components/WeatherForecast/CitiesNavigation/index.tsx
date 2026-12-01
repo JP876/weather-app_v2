@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef } from "react";
 import { Box, Tab, Tabs } from "@mui/material";
-import { atom, useAtom, useAtomValue } from "jotai";
+import { atom, useAtomValue, useSetAtom } from "jotai";
+import { useEffect, useMemo, useRef } from "react";
 import { useLocation } from "wouter";
 
-import { db } from "../../../utils/db";
-import { citiesFetchInfoAtom, favouriteCitiesAtom } from "../../../atoms";
-import FavouriteCitiesTabs from "./FavouriteCitiesTabs";
-import { withCatch } from "@weather-sphere/utils";
 import type { TCity } from "@weather-sphere/types";
+import { withCatch } from "@weather-sphere/utils";
+import { addFavouriteCityAtom, citiesFetchInfoAtom, favouriteCitiesAtom } from "../../../atoms";
 import useSnackbar from "../../../hooks/useSnackbar";
+import { db } from "../../../utils/db";
+import FavouriteCitiesTabs from "./FavouriteCitiesTabs";
+import getFavouriteCities from "../../../utils/getFavouriteCities";
 
 const a11yProps = (index: number | string) => {
   return {
@@ -19,25 +20,12 @@ const a11yProps = (index: number | string) => {
 
 const isLoadingCitiesAtom = atom((get) => get(citiesFetchInfoAtom).isLoading);
 
-const getFavouriteCities = async () => {
-  return withCatch<TCity[]>(
-    new Promise((resolve, reject) => {
-      try {
-        const cities = localStorage.getItem("favouriteCities");
-        if (!cities) throw new Error("Favourite cities not found");
-        resolve(JSON.parse(cities));
-      } catch (err) {
-        reject(err);
-      }
-    }),
-  );
-};
-
 const CitiesNavigation = () => {
   const justMounted = useRef(true);
 
   const isCitiesLoading = useAtomValue(isLoadingCitiesAtom);
-  const [favouriteCities, setFavouriteCities] = useAtom(favouriteCitiesAtom);
+  const favouriteCities = useAtomValue(favouriteCitiesAtom);
+  const addFavouriteCity = useSetAtom(addFavouriteCityAtom);
 
   const [path, navigate] = useLocation();
   const { openSnackbar } = useSnackbar();
@@ -85,9 +73,7 @@ const CitiesNavigation = () => {
     if (!isCitiesLoading && justMounted.current) {
       justMounted.current = false;
 
-      if (cId === undefined || cId === null) {
-        return;
-      }
+      if (!cId) return;
 
       (async () => {
         const [err, favCities] = await getFavouriteCities();
@@ -97,11 +83,7 @@ const CitiesNavigation = () => {
           const [_, city] = await withCatch(db.cities.where("id").equals(+cId).first());
 
           if (city) {
-            setFavouriteCities((prevValue) => {
-              const nextValue = [...(prevValue || []), { ...city }];
-              const cityIds = new Set(nextValue.map((c) => c.id));
-              return [...cityIds].map((id) => nextValue.find((c) => c.id === id)!);
-            });
+            addFavouriteCity(city);
             openSnackbar({
               severity: "success",
               message: `${city.city} (${city.country}) wasn't in your favorites, so we've added it.`,
@@ -117,7 +99,7 @@ const CitiesNavigation = () => {
         }
       })();
     }
-  }, [cId, isCitiesLoading, navigate, setFavouriteCities, openSnackbar]);
+  }, [cId, isCitiesLoading, navigate, openSnackbar]);
 
   return (
     <Box

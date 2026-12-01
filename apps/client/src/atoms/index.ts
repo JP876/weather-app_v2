@@ -71,6 +71,28 @@ export const filteredCitiesAtom = atom((get) => {
 
 export const favouriteCitiesAtom = atomWithStorage<TCity[] | null>("favouriteCities", []);
 
+export const addFavouriteCityAtom = atom(null, (get, set, value: TCity) => {
+  const prevValue = get(favouriteCitiesAtom);
+  const nextValue = [...(prevValue || []), { ...value }];
+
+  const cityIds = new Set(nextValue.map((c) => c.id));
+  const final = [...cityIds].reduce<TCity[]>((acc, id) => {
+    const foundCity = nextValue.find((c) => c.id === id);
+    return foundCity ? [...acc, foundCity] : acc;
+  }, []);
+
+  set(favouriteCitiesAtom, final);
+});
+
+export const removeFavouriteCityAtom = atom(null, (get, set, value: string) => {
+  const prevValue = get(favouriteCitiesAtom);
+  if (!Array.isArray(prevValue) || prevValue?.length === 0) {
+    return;
+  }
+  const final = prevValue.filter((c) => c.id.toString() !== value);
+  set(favouriteCitiesAtom, final);
+});
+
 export const snackbarAtom = atom<Types.SnackbarAtomType>({ open: false, message: "" });
 
 export const initialCityDescription: Types.CityItemType = {

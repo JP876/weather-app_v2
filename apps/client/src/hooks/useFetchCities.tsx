@@ -38,11 +38,13 @@ const useFetchCities = () => {
     }
 
     const data = (await res.json()) as TCity[];
-
-    setCitiesFetchInfo({ data: data, isLoading: false, error: false });
     await withCatch(db.cities.bulkAdd(data));
 
-    return data;
+    const [, addedCities] = await withCatch(db.cities.reverse().sortBy("population"));
+    const finalData = !Array.isArray(addedCities) || addedCities.length === 0 ? data : addedCities;
+
+    setCitiesFetchInfo({ data: finalData, isLoading: false, error: false });
+    return finalData;
   }, [setCitiesFetchInfo]);
 
   useEffect(() => {
