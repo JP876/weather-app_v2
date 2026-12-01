@@ -6,6 +6,8 @@ import { withCatch, withFetch } from "@weather-sphere/utils";
 import { citiesFetchInfoAtom } from "../atoms";
 import { db } from "../utils/db";
 
+const getCities = () => db.cities.reverse().sortBy("population");
+
 const useFetchCities = () => {
   const controller = useRef<AbortController | null>(null);
 
@@ -13,7 +15,7 @@ const useFetchCities = () => {
 
   const handleFetch = useCallback(async () => {
     setCitiesFetchInfo((prevValue) => ({ ...prevValue, isLoading: "INITIAL", error: false }));
-    const [, cities] = await withCatch(db.cities.reverse().sortBy("population"));
+    const [, cities] = await withCatch(getCities());
 
     if (Array.isArray(cities) && cities.length > 0) {
       setCitiesFetchInfo({ data: cities, isLoading: false, error: false });
@@ -40,7 +42,7 @@ const useFetchCities = () => {
     const data = (await res.json()) as TCity[];
     await withCatch(db.cities.bulkAdd(data));
 
-    const [, addedCities] = await withCatch(db.cities.reverse().sortBy("population"));
+    const [, addedCities] = await withCatch(getCities());
     const finalData = !Array.isArray(addedCities) || addedCities.length === 0 ? data : addedCities;
 
     setCitiesFetchInfo({ data: finalData, isLoading: false, error: false });
