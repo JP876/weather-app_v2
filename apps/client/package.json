@@ -4,11 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "tsc -b && pnpm run generate:cities && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "generate:cities": "pnpm -F @weather-sphere/utils generate:cities"
+    "generate:cities": "pnpm -F @weather-sphere/utils generate:cities",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:browser": "vitest run --project browser",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -19,6 +24,8 @@
     "@mui/x-charts": "^8.25.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@weather-sphere/types": "workspace:*",
+    "@weather-sphere/utils": "workspace:*",
     "date-fns": "^4.4.0",
     "dexie": "^4.4.7",
     "fuse.js": "^7.1.0",
@@ -30,9 +37,7 @@
     "react-virtualized": "^9.22.6",
     "suncalc": "^2.1.4",
     "three": "^0.187.0",
-    "wouter": "^3.13.0",
-    "@weather-sphere/utils": "workspace:*",
-    "@weather-sphere/types": "workspace:*"
+    "wouter": "^3.13.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -44,13 +49,17 @@
     "@types/suncalc": "^1.9.2",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/browser": "^5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^16.5.0",
+    "playwright": "^1.65.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.3.8",
-    "vite-plugin-glsl": "^1.5.5"
+    "vite-plugin-glsl": "^1.5.5",
+    "vitest": "^5.1.2"
   }
 }
