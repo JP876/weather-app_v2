@@ -1,5 +1,11 @@
-import { LOCK_PREFIX } from "./consts";
-import type { TLockStep, TOpfsData, TOpfsListenerRegistry, TProgressCallback } from "./types";
+import { INVALID_CHARS, LOCK_PREFIX } from "./consts";
+import type {
+  TLockManager,
+  TLockStep,
+  TOpfsData,
+  TOpfsListenerRegistry,
+  TProgressCallback,
+} from "./types";
 
 export const isNotFound = (error: unknown) => {
   return error instanceof DOMException && error.name === "NotFoundError";
@@ -73,8 +79,10 @@ export function createListenerRegistry(): TOpfsListenerRegistry {
  * "a/../b"  -> throws
  */
 export function normalizePath(path: string): string {
+  if (INVALID_CHARS.test(path)) {
+    throw new TypeError(`Invalid character in path: "${path}"`);
+  }
   const segments: string[] = [];
-
   for (const segment of path.split("/")) {
     // Empty segments come from leading, trailing, or doubled slashes.
     // "." means "current directory", so it adds nothing.
@@ -85,7 +93,6 @@ export function normalizePath(path: string): string {
     }
     segments.push(segment);
   }
-
   return segments.join("/");
 }
 
@@ -94,26 +101,52 @@ export function segmentsOf(path: string): string[] {
   return normalized === "" ? [] : normalized.split("/");
 }
 
+/** A file name must be exactly one path segment. */
+export function assertFileName(name: string): void {
+  if (
+    name === "" ||
+    name === "." ||
+    name === ".." ||
+    name.includes("/") ||
+    INVALID_CHARS.test(name)
+  ) {
+    throw new TypeError(`Invalid file name: "${name}"`);
+  }
+}
+
 /** Builds a stable, origin-wide lock name for one file. */
 export function fileLockName(folder: string, name: string): string {
+  assertFileName(name);
   return LOCK_PREFIX + [...segmentsOf(folder), name].join("/");
 }
 
-export function withFileLock<T>(
-  folder: string,
-  name: string,
-  task: () => Promise<T>,
-  options: LockOptions = {},
+type TWithFileLockOptions = LockOptions & {
+  folder: string;
+  fileName: string;
+};
+
+export async function withFileLock<T>(
+  task: (lock: Lock | null) => Promise<T>,
+  options: TWithFileLockOptions,
+  locks: TLockManager = navigator.locks,
 ): Promise<T> {
-  const { mode = "exclusive", ifAvailable, steal } = options;
+  const { mode = "exclusive", ifAvailable, steal, folder, fileName, signal } = options;
   // The Web Locks spec rejects these combinations, so fail early with a clear message.
+  if (mode !== "shared" && mode !== "exclusive") {
+    throw new TypeError(`Invalid lock mode: "${String(mode)}"`);
+  }
   if (steal && mode === "shared") {
     throw new TypeError("steal requires exclusive mode");
   }
   if (steal && ifAvailable) {
     throw new TypeError("steal and ifAvailable cannot be used together");
   }
-  return navigator.locks.request(fileLockName(folder, name), options, task);
+  if (ifAvailable && signal) {
+    throw new TypeError("signal and ifAvailable cannot be used together");
+  }
+
+  const name = fileLockName(folder, fileName);
+  return locks.request(name, { mode, ifAvailable, steal, signal }, task);
 }
 
 /**
@@ -133,32 +166,59 @@ export function ancestorLockNames(folderPath: string): string[] {
  * name !== null  -> file-level operation (save, read, deleteFile)
  * mode is the lock mode on the target: "exclusive" for writes, "shared" for reads.
  */
+type TWithHierarchicalLockInfo = {
+  folder: string;
+  mode: "exclusive" | "shared";
+  fileName?: string;
+  signal?: AbortSignal;
+};
+
 export async function withHierarchicalLock<T>(
-  folder: string,
-  name: string | null,
-  mode: "exclusive" | "shared",
   task: () => Promise<T>,
-  options: { signal?: AbortSignal } = {},
+  info: TWithHierarchicalLockInfo,
 ): Promise<T> {
+  const { folder, fileName, mode, signal } = info;
   const ancestors = ancestorLockNames(folder);
   // Every ancestor is shared. For folder-level operations, the last
   // entry is the target folder itself, so it takes the requested mode.
   const steps: TLockStep[] = ancestors.map((lockName, index) => ({
     lockName,
-    mode: name === null && index === ancestors.length - 1 ? mode : "shared",
+    mode: fileName === undefined && index === ancestors.length - 1 ? mode : "shared",
   }));
   // File-level operations finish with a lock on the file itself.
-  if (name !== null) {
-    steps.push({ lockName: fileLockName(folder, name), mode });
+  if (fileName) {
+    steps.push({ lockName: fileLockName(folder, fileName), mode });
   }
   // Take each lock in order. Each callback returns the next request,
   // so the outer lock is held until the inner work finishes.
   const runStep = (index: number): Promise<T> => {
     if (index === steps.length) return task();
     const step = steps[index];
-    return navigator.locks.request(step.lockName, { mode: step.mode, signal: options.signal }, () =>
+    return navigator.locks.request(step.lockName, { mode: step.mode, signal }, () =>
       runStep(index + 1),
     );
   };
   return runStep(0);
+}
+
+export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export async function waitForLock(name: string, where: "held" | "pending") {
+  for (let i = 0; i < 200; i++) {
+    const snapshot = await navigator.locks.query();
+    const list = where === "held" ? (snapshot.held ?? []) : (snapshot.pending ?? []);
+    if (list.some((lock) => lock.name === name)) return;
+    await sleep(10);
+  }
+  throw new Error(`Lock "${name}" never became ${where}`);
+}
+
+export async function* guarded(
+  keys: AsyncIterable<string>,
+  signal?: AbortSignal,
+): AsyncGenerator<string> {
+  for await (const key of keys) {
+    signal?.throwIfAborted();
+    yield key;
+  }
 }

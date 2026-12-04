@@ -45,3 +45,5 @@ export type TAction = {
   queuedAt: number;
   cancel: () => void;
 };
+
+export type TLockManager = Pick<LockManager, "request">;

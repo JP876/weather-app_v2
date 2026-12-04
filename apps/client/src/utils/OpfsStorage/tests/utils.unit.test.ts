@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ancestorLockNames, fileLockName, normalizePath } from "../utils";
+import {
+  ancestorLockNames,
+  assertFileName,
+  fileLockName,
+  normalizePath,
+  segmentsOf,
+} from "../utils";
 
 describe("normalizePath", () => {
   it("removes redundant slashes and dot segments", () => {
@@ -46,5 +52,60 @@ describe("ancestorLockNames", () => {
 
   it("returns only the root for the root folder", () => {
     expect(ancestorLockNames("")).toEqual(["opfs:"]);
+  });
+});
+
+describe("normalizePath", () => {
+  it.each([
+    ["", ""],
+    ["a", "a"],
+    ["/a/b/", "a/b"],
+    ["a//b", "a/b"],
+    ["./a/./b", "a/b"],
+  ])("normalizes %j to %j", (input, expected) => {
+    expect(normalizePath(input)).toBe(expected);
+  });
+
+  it.each(["..", "../x", "a/../b", "a/.."])("rejects traversal in %j", (path) => {
+    expect(() => normalizePath(path)).toThrow(TypeError);
+  });
+
+  it.each(["a\\b", "a\0b"])("rejects invalid characters in %j", (path) => {
+    expect(() => normalizePath(path)).toThrow(TypeError);
+  });
+});
+
+describe("segmentsOf", () => {
+  it("returns no segments for the root", () => {
+    expect(segmentsOf("")).toEqual([]);
+    expect(segmentsOf("/./")).toEqual([]);
+  });
+
+  it("splits a normalized path", () => {
+    expect(segmentsOf("/a//b/")).toEqual(["a", "b"]);
+  });
+});
+
+describe("assertFileName", () => {
+  it.each(["", ".", "..", "a/b", "a\\b", "a\0b"])("rejects %j", (name) => {
+    expect(() => assertFileName(name)).toThrow(TypeError);
+  });
+
+  it("accepts a plain name", () => {
+    expect(() => assertFileName("data.json")).not.toThrow();
+  });
+});
+
+describe("fileLockName", () => {
+  it("prefixes the folder and file", () => {
+    expect(fileLockName("/data/", "x.json")).toBe("opfs:data/x.json");
+  });
+
+  it("uses the prefix alone for the root folder", () => {
+    expect(fileLockName("", "x.json")).toBe("opfs:x.json");
+  });
+
+  it("does not let a file name create a nested lock path", () => {
+    expect(() => fileLockName("data", "x/y")).toThrow(TypeError);
   });
 });

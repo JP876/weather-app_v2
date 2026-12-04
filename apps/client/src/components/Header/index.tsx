@@ -13,6 +13,8 @@ import { GlassContainer } from "../ui/styledComps";
 import { openSettingsAtom } from "../../atoms";
 import Clock from "../ui/Clock";
 import ThemeMode from "./ThemeMode";
+import { Button } from "@mui/material";
+import { withHierarchicalLock } from "../../utils/OpfsStorage/utils";
 
 const SettingsMain = lazy(() => import("./Settings"));
 
@@ -58,9 +60,29 @@ const HeaderContainer = styled(GlassContainer)(({ theme }) => ({
 const HeaderMain = () => {
   const setOpen = useSetAtom(openSettingsAtom);
 
+  const handleClick = async () => {
+    const events: string[] = [];
+    // The gate lets the test decide exactly when the read completes
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => (releaseRead = resolve));
+    const read = withHierarchicalLock(
+      async () => {
+        events.push("read:start");
+        await readGate;
+        events.push("read:end");
+      },
+      { folder: "models/llm", fileName: "weights.bin", mode: "shared" },
+    );
+    console.log(read);
+  };
+
   return (
     <HeaderContainer component="header" onlyBottomShadow>
       <HeaderLogo />
+
+      <Button size="small" variant="outlined" onClick={handleClick}>
+        Test
+      </Button>
 
       <Stack direction="row" alignItems="center" gap={2}>
         <Clock />

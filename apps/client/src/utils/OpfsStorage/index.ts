@@ -10,7 +10,9 @@ import type {
 import {
   createListenerRegistry,
   fileLockName,
+  guarded,
   isNotFound,
+  normalizePath,
   toStream,
   withFileLock,
   withHierarchicalLock,
@@ -152,15 +154,12 @@ class OpfsStorage {
       `Saving ${name}`,
       (signal, markRunning) => {
         return withHierarchicalLock(
-          folder,
-          name,
-          "exclusive",
           async () => {
             markRunning();
             signal.throwIfAborted();
             return this.saveUnlocked(name, data, options);
           },
-          { signal },
+          { signal, folder, fileName: name, mode: "exclusive" },
         );
       },
       { queueTimeoutMs: 10_000 },
@@ -190,8 +189,10 @@ class OpfsStorage {
     options?: { folder?: string },
   ) {
     const folder = options?.folder || this.directoryName;
-    return withFileLock(folder, name, async () => this.readStreamUnlocked(name, fn, options), {
+    return withFileLock(async () => this.readStreamUnlocked(name, fn, options), {
       mode: "shared",
+      folder,
+      fileName: name,
     });
   }
 
@@ -218,8 +219,10 @@ class OpfsStorage {
     options?: { folder?: string },
   ): Promise<T | null> {
     const folder = options?.folder || this.directoryName;
-    return withFileLock(folder, name, () => this.readUnlocked(name, folder, fn), {
+    return withFileLock(() => this.readUnlocked(name, folder, fn), {
       mode: "shared",
+      folder,
+      fileName: name,
     });
   }
 
@@ -234,6 +237,27 @@ class OpfsStorage {
       names.push(name);
     }
     return names.sort();
+  }
+
+  async withEntries<T>(
+    fn: (names: AsyncIterable<string>) => Promise<T>,
+    options: { folder?: string; signal?: AbortSignal } = {},
+  ): Promise<T> {
+    const folder = normalizePath(options.folder ?? this.directoryName);
+    const { signal } = options;
+
+    return withHierarchicalLock(
+      async () => {
+        const directory = await this.resolveDirectory(folder, { create: false }).catch((error) => {
+          if (isNotFound(error)) return null;
+          throw error;
+        });
+        // A missing folder is an empty listing, not an error
+        if (!directory) return fn((async function* () {})());
+        return fn(guarded(directory.keys(), signal));
+      },
+      { signal: options.signal, folder, mode: "shared" },
+    );
   }
 
   async clear(folder: string = this.directoryName) {
@@ -308,7 +332,10 @@ class OpfsStorage {
     if (this.protectedFiles.has(fileLockName(folder, name))) {
       throw new Error(`File is protected: ${name}`);
     }
-    return withFileLock(folder, name, async () => this.deleteFileUnlocked(name, folder));
+    return withFileLock(async () => this.deleteFileUnlocked(name, folder), {
+      folder,
+      fileName: name,
+    });
   }
 
   on<K extends TOpfsEventName>(event: K, listener: TOpfsListener<K>) {
