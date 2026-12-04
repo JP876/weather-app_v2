@@ -1,14 +1,15 @@
 import Papa, { type ParseConfig, type ParseResult } from "papaparse";
 import tzLookup from "@photostructure/tz-lookup";
 
-export async function withCatch<T, E = Error>(promise: Promise<T>): Promise<[null, T] | [E, null]> {
-  return promise
-    .then((data) => {
-      return [null, data] as [null, T];
-    })
-    .catch((error) => {
-      return [error, null] as [E, null];
-    });
+export type TResult<T, E = Error> = [E, null] | [null, T];
+
+export async function withCatch<T, E = Error>(promise: Promise<T>): Promise<TResult<T, E>> {
+  try {
+    return [null, await promise];
+  } catch (error) {
+    const normalized = error ?? new Error("Promise rejected with a nullish value");
+    return [normalized as E, null];
+  }
 }
 
 type TWithFetchOptions = {

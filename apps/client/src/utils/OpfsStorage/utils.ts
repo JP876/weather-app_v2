@@ -1,0 +1,164 @@
+import { LOCK_PREFIX } from "./consts";
+import type { TLockStep, TOpfsData, TOpfsListenerRegistry, TProgressCallback } from "./types";
+
+export const isNotFound = (error: unknown) => {
+  return error instanceof DOMException && error.name === "NotFoundError";
+};
+
+export function isOpfsSupported() {
+  return typeof navigator !== "undefined" && typeof navigator.storage?.getDirectory === "function";
+}
+
+export function combineUnsubscribers(...fns: Array<() => void>): () => void {
+  return () => fns.forEach((fn) => fn());
+}
+
+export function toStream(data: TOpfsData): { stream: ReadableStream<Uint8Array>; total?: number } {
+  if (data instanceof ReadableStream) return { stream: data };
+  if (data instanceof Blob) return { stream: data.stream(), total: data.size };
+
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const CHUNK = 1024 * 1024; // 1 MB slices give steady progress updates
+  let offset = 0;
+
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.byteLength) return controller.close();
+      controller.enqueue(bytes.subarray(offset, offset + CHUNK));
+      offset += CHUNK;
+    },
+  });
+
+  return { stream, total: bytes.byteLength };
+}
+
+export function withProgress(
+  source: ReadableStream<Uint8Array>,
+  total: number | undefined,
+  onProgress: TProgressCallback,
+): ReadableStream<Uint8Array> {
+  let loaded = 0;
+  return source.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        loaded += chunk.byteLength;
+        onProgress(loaded, total);
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+}
+
+export function createListenerRegistry(): TOpfsListenerRegistry {
+  return {
+    fileSaved: new Set(),
+    fileDeleted: new Set(),
+    folderCreated: new Set(),
+    folderDeleted: new Set(),
+    cleared: new Set(),
+    error: new Set(),
+    change: new Set(),
+    saveProgress: new Set(),
+    saveCommitting: new Set(),
+    readProgress: new Set(),
+  };
+}
+
+/**
+ * Converts a path into a canonical form so that equivalent paths
+ * produce the same string. Used to build lock keys.
+ *
+ * "a//b/"   -> "a/b"
+ * "/a/./b"  -> "a/b"
+ * "a/../b"  -> throws
+ */
+export function normalizePath(path: string): string {
+  const segments: string[] = [];
+
+  for (const segment of path.split("/")) {
+    // Empty segments come from leading, trailing, or doubled slashes.
+    // "." means "current directory", so it adds nothing.
+    if (segment === "" || segment === ".") continue;
+    // Reject traversal here, before it can reach the file system.
+    if (segment === "..") {
+      throw new TypeError(`Path traversal is not allowed: "${path}"`);
+    }
+    segments.push(segment);
+  }
+
+  return segments.join("/");
+}
+
+export function segmentsOf(path: string): string[] {
+  const normalized = normalizePath(path);
+  return normalized === "" ? [] : normalized.split("/");
+}
+
+/** Builds a stable, origin-wide lock name for one file. */
+export function fileLockName(folder: string, name: string): string {
+  return LOCK_PREFIX + [...segmentsOf(folder), name].join("/");
+}
+
+export function withFileLock<T>(
+  folder: string,
+  name: string,
+  task: () => Promise<T>,
+  options: LockOptions = {},
+): Promise<T> {
+  const { mode = "exclusive", ifAvailable, steal } = options;
+  // The Web Locks spec rejects these combinations, so fail early with a clear message.
+  if (steal && mode === "shared") {
+    throw new TypeError("steal requires exclusive mode");
+  }
+  if (steal && ifAvailable) {
+    throw new TypeError("steal and ifAvailable cannot be used together");
+  }
+  return navigator.locks.request(fileLockName(folder, name), options, task);
+}
+
+/**
+ * "models/llm" -> ["opfs:models", "opfs:models/llm"]
+ * Returned top-down, so callers always acquire in the same order.
+ */
+export function ancestorLockNames(folderPath: string): string[] {
+  const segments = segmentsOf(folderPath);
+  const prefixes = segments.map((_, i) => {
+    return segments.slice(0, i + 1).join("/");
+  });
+  return [LOCK_PREFIX, ...prefixes.map((p) => LOCK_PREFIX + p)];
+}
+
+/**
+ * name === null  -> folder-level operation (clear, deleteFolder, createFolder)
+ * name !== null  -> file-level operation (save, read, deleteFile)
+ * mode is the lock mode on the target: "exclusive" for writes, "shared" for reads.
+ */
+export async function withHierarchicalLock<T>(
+  folder: string,
+  name: string | null,
+  mode: "exclusive" | "shared",
+  task: () => Promise<T>,
+  options: { signal?: AbortSignal } = {},
+): Promise<T> {
+  const ancestors = ancestorLockNames(folder);
+  // Every ancestor is shared. For folder-level operations, the last
+  // entry is the target folder itself, so it takes the requested mode.
+  const steps: TLockStep[] = ancestors.map((lockName, index) => ({
+    lockName,
+    mode: name === null && index === ancestors.length - 1 ? mode : "shared",
+  }));
+  // File-level operations finish with a lock on the file itself.
+  if (name !== null) {
+    steps.push({ lockName: fileLockName(folder, name), mode });
+  }
+  // Take each lock in order. Each callback returns the next request,
+  // so the outer lock is held until the inner work finishes.
+  const runStep = (index: number): Promise<T> => {
+    if (index === steps.length) return task();
+    const step = steps[index];
+    return navigator.locks.request(step.lockName, { mode: step.mode, signal: options.signal }, () =>
+      runStep(index + 1),
+    );
+  };
+  return runStep(0);
+}
