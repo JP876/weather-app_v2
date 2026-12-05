@@ -11,7 +11,7 @@
 export type TDownloadStatus =
   "idle" | "pending" | "queued" | "running" | "done" | "cancelled" | "failed" | "cancelling";
 
-export type TDownloadState = {
+export type TOpfsFileState = {
   status: TDownloadStatus;
   progress?: { loaded: number; total?: number };
   // Present only while the download is queued or running.

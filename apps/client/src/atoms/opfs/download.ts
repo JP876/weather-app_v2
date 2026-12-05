@@ -1,12 +1,12 @@
 import { atom } from "jotai";
 
 import { storageAtom } from "./storage";
-import type { TDownloadState } from "./types";
+import type { TOpfsFileState } from "./types";
 import { isBusy, toErrorMessage } from "./utils";
 
-const IDLE: TDownloadState = { status: "idle" };
+const IDLE: TOpfsFileState = { status: "idle" };
 
-export const downloadStateAtom = atom<Record<string, TDownloadState>>({});
+export const fileStateAtom = atom<Record<string, TOpfsFileState>>({});
 
 // Starts a download and records every state transition the UI cares about.
 // Live progress comes from the tracker sync hook, so this
@@ -15,11 +15,11 @@ export const startDownloadAtom = atom(
   null,
   async (get, set, { name, url }: { name: string; url: string }) => {
     // Ignore repeated clicks while this model is already in flight.
-    const current = (get(downloadStateAtom)[name] ?? IDLE).status;
+    const current = (get(fileStateAtom)[name] ?? IDLE).status;
     if (isBusy(current)) return;
 
-    const setState = (state: TDownloadState) => {
-      set(downloadStateAtom, (prev) => ({ ...prev, [name]: state }));
+    const setState = (state: TOpfsFileState) => {
+      set(fileStateAtom, (prev) => ({ ...prev, [name]: state }));
     };
 
     // Mark as queued before the lock is requested. The sync hook overwrites
@@ -50,9 +50,9 @@ export const startDownloadAtom = atom(
 // Calls the cancel handle for this model. The handle exists only while the
 // download is busy, so this does nothing for idle, done, or error models.
 export const cancelDownloadAtom = atom(null, (get, set, name: string) => {
-  const modelState = get(downloadStateAtom)[name];
+  const modelState = get(fileStateAtom)[name];
   if (!modelState || !modelState?.cancel || !isBusy(modelState.status)) return;
 
-  set(downloadStateAtom, (prev) => ({ ...prev, [name]: { ...prev[name], status: "cancelling" } }));
+  set(fileStateAtom, (prev) => ({ ...prev, [name]: { ...prev[name], status: "cancelling" } }));
   modelState.cancel();
 });
