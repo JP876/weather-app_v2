@@ -1,12 +1,7 @@
+import { sleep } from "@weather-sphere/utils";
 import { INVALID_CHARS, LOCK_PREFIX, NAME_PATTERN } from "./consts";
 import { HttpError } from "./errors";
-import type {
-  TLockManager,
-  TLockStep,
-  TOpfsData,
-  TOpfsListenerRegistry,
-  TProgressCallback,
-} from "./types";
+import type { TLockManager, TLockStep } from "./types";
 
 export const isNotFound = (error: unknown) => {
   return error instanceof DOMException && error.name === "NotFoundError";
@@ -18,57 +13,6 @@ export function isOpfsSupported() {
 
 export function combineUnsubscribers(...fns: Array<() => void>): () => void {
   return () => fns.forEach((fn) => fn());
-}
-
-export function toStream(data: TOpfsData): { stream: ReadableStream<Uint8Array>; total?: number } {
-  if (data instanceof ReadableStream) return { stream: data };
-  if (data instanceof Blob) return { stream: data.stream(), total: data.size };
-
-  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-  const CHUNK = 1024 * 1024; // 1 MB slices give steady progress updates
-  let offset = 0;
-
-  const stream = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (offset >= bytes.byteLength) return controller.close();
-      controller.enqueue(bytes.subarray(offset, offset + CHUNK));
-      offset += CHUNK;
-    },
-  });
-
-  return { stream, total: bytes.byteLength };
-}
-
-export function withProgress(
-  source: ReadableStream<Uint8Array>,
-  total: number | undefined,
-  onProgress: TProgressCallback,
-): ReadableStream<Uint8Array> {
-  let loaded = 0;
-  return source.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        loaded += chunk.byteLength;
-        onProgress(loaded, total);
-        controller.enqueue(chunk);
-      },
-    }),
-  );
-}
-
-export function createListenerRegistry(): TOpfsListenerRegistry {
-  return {
-    fileSaved: new Set(),
-    fileDeleted: new Set(),
-    folderCreated: new Set(),
-    folderDeleted: new Set(),
-    cleared: new Set(),
-    error: new Set(),
-    change: new Set(),
-    saveProgress: new Set(),
-    saveCommitting: new Set(),
-    readProgress: new Set(),
-  };
 }
 
 /**
@@ -194,25 +138,6 @@ export async function withHierarchicalLock<T>(
     );
   };
   return runStep(0);
-}
-
-export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-
-    let timer: ReturnType<typeof setTimeout>;
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(signal!.reason);
-    };
-
-    timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
 }
 
 export async function waitForLock(name: string, where: "held" | "pending") {

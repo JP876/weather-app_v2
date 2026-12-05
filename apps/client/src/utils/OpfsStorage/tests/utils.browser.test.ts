@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sleep, waitForHeldCount, waitForLock, withFileLock, withHierarchicalLock } from "../utils";
+import { waitForHeldCount, waitForLock, withFileLock, withHierarchicalLock } from "../utils";
 import { LOCK_PREFIX } from "../consts";
+import { sleep } from "@weather-sphere/utils";
 
 function deferred() {
   let resolve!: () => void;

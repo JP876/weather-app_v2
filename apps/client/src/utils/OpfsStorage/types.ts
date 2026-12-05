@@ -17,18 +17,6 @@ export type TOpfsChange = {
   [K in TOpfsOperation]: { operation: K } & TOpfsMutationMap[K];
 }[TOpfsOperation];
 
-export type TOpfsEventMap = TOpfsMutationMap & {
-  error: { operation: TOpfsOperation; error: unknown };
-  change: TOpfsChange;
-};
-
-export type TOpfsEventName = keyof TOpfsEventMap;
-export type TOpfsListener<K extends TOpfsEventName> = (payload: TOpfsEventMap[K]) => void;
-
-export type TProgressCallback = (loaded: number, total?: number) => void;
-
-export type TOpfsListenerRegistry = { [K in TOpfsEventName]: Set<TOpfsListener<K>> };
-
 export type TSaveOptions = {
   folder?: string;
   totalBytes?: number;

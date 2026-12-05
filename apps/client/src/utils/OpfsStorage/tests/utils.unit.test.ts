@@ -5,8 +5,8 @@ import {
   fileLockName,
   normalizePath,
   segmentsOf,
-  sleep,
 } from "../utils";
+import { sleep } from "@weather-sphere/utils";
 
 describe("normalizePath", () => {
   it("removes redundant slashes and dot segments", () => {

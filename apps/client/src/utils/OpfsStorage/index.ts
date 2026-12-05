@@ -1,27 +1,19 @@
-import { withCatch } from "@weather-sphere/utils";
+import { sleep, toStream, withCatch, withProgress } from "@weather-sphere/utils";
 import type {
   TDownloadOptions,
   TDownloadProgress,
   TOpfsData,
-  TOpfsEventMap,
-  TOpfsEventName,
-  TOpfsListener,
-  TOpfsListenerRegistry,
   TSaveOptions,
   TTrackerListener,
 } from "./types";
 import {
-  createListenerRegistry,
   fileLockName,
   guarded,
   isNotFound,
   isRetryable,
   normalizePath,
-  sleep,
-  toStream,
   withFileLock,
   withHierarchicalLock,
-  withProgress,
 } from "./utils";
 import { NAME_PATTERN } from "./consts";
 import { ActionTracker } from "./ActionTracker";
@@ -30,24 +22,13 @@ import { HttpError } from "./errors";
 class OpfsStorage {
   readonly directoryName;
   private rootPromise: Promise<FileSystemDirectoryHandle> | null = null;
-  private listeners: TOpfsListenerRegistry = createListenerRegistry();
+
   private readonly protectedFiles = new Set<string>();
 
   readonly tracker = new ActionTracker();
 
   constructor(directoryName: string) {
     this.directoryName = directoryName;
-  }
-
-  private emit<K extends TOpfsEventName>(event: K, payload: TOpfsEventMap[K]) {
-    const listenerSet: Set<TOpfsListener<K>> | undefined = this.listeners[event];
-    listenerSet?.forEach((listener) => {
-      try {
-        listener(payload);
-      } catch (error) {
-        console.error(`OpfsStorage listener for ${event} threw,`, error);
-      }
-    });
   }
 
   private async getRoot() {
@@ -180,26 +161,18 @@ class OpfsStorage {
 
     try {
       const { stream, total } = toStream(data);
-      const tracked = withProgress(stream, total, (loaded, t) => {
+      const tracked = withProgress(stream, total, () => {
         if (options?.signal) options.signal.throwIfAborted();
-        this.emit("saveProgress", { folder, name: fileName, loaded, total: t });
       });
 
       await tracked.pipeTo(writable, { preventClose: true, signal: options?.signal });
-
-      this.emit("saveCommitting", { folder, name: fileName });
       await writable.close();
     } catch (error) {
       await writable.abort().catch(() => {});
-      this.emit("error", { operation: "fileSaved", error });
       throw error;
     }
 
     const file = await handle.getFile();
-
-    this.emit("fileSaved", { folder, name: fileName });
-    this.emit("change", { operation: "fileSaved", folder, name: fileName });
-
     return file;
   }
 
@@ -252,9 +225,7 @@ class OpfsStorage {
     if (!handle) return null;
 
     const file = await handle.getFile();
-    const tracked = withProgress(file.stream(), file.size, (loaded, total) =>
-      this.emit("readProgress", { folder, name, loaded, total }),
-    );
+    const tracked = withProgress(file.stream(), file.size);
 
     return await fn(tracked, file);
   }
@@ -341,30 +312,21 @@ class OpfsStorage {
 
     if (error !== null) {
       if (isNotFound(error)) return;
-      this.emit("error", { operation: "cleared", error });
       throw error;
     }
     for await (const name of directory.keys()) {
       await directory.removeEntry(name, { recursive: true });
     }
-
-    this.emit("cleared", { folder });
-    this.emit("change", { operation: "cleared", folder });
   }
 
   async createFolder(path: string): Promise<void> {
     if (this.splitPath(path).length === 0) {
       throw new TypeError("Folder path must not be empty");
     }
-
     const [error] = await withCatch(this.resolveDirectory(path, { create: true }));
     if (error !== null) {
-      this.emit("error", { operation: "folderCreated", error });
       throw new Error("Failed folder creation");
     }
-
-    this.emit("folderCreated", { path });
-    this.emit("change", { operation: "folderCreated", path });
   }
 
   async deleteFolder(path: string): Promise<boolean> {
@@ -383,9 +345,6 @@ class OpfsStorage {
       if (isNotFound(error)) return false;
       throw error;
     }
-
-    this.emit("folderDeleted", { path });
-    this.emit("change", { operation: "folderDeleted", path });
     return true;
   }
 
@@ -395,12 +354,8 @@ class OpfsStorage {
       await directory.removeEntry(this.validateName(name));
     } catch (error) {
       if (isNotFound(error)) return false;
-      this.emit("error", { operation: "fileDeleted", error });
       throw error;
     }
-
-    this.emit("fileDeleted", { folder, name });
-    this.emit("change", { operation: "fileDeleted", folder, name });
     return true;
   }
 
@@ -416,15 +371,6 @@ class OpfsStorage {
 
   subscribeActions(listener: TTrackerListener) {
     return this.tracker.subscribe(listener);
-  }
-
-  on<K extends TOpfsEventName>(event: K, listener: TOpfsListener<K>) {
-    this.listeners[event].add(listener);
-    return () => this.off(event, listener);
-  }
-
-  off<K extends TOpfsEventName>(event: K, listener: TOpfsListener<K>) {
-    this.listeners[event].delete(listener);
   }
 }
 
