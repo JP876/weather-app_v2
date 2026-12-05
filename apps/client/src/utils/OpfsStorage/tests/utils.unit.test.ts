@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ancestorLockNames,
   assertFileName,
   fileLockName,
   normalizePath,
   segmentsOf,
+  sleep,
 } from "../utils";
 
 describe("normalizePath", () => {
@@ -94,6 +95,28 @@ describe("assertFileName", () => {
   it("accepts a plain name", () => {
     expect(() => assertFileName("data.json")).not.toThrow();
   });
+
+  it.each([
+    ["", "empty string"],
+    [".", "current directory"],
+    ["..", "parent directory"],
+    ["a/b", "contains a slash"],
+    ["a\\b", "contains a backslash"],
+    ["a\0b", "contains a NUL byte"],
+    ["my file.bin", "contains a space"],
+    ["a".repeat(129), "exceeds 128 characters"],
+  ])("rejects %j (%s)", (name) => {
+    expect(() => assertFileName(name)).toThrow(TypeError);
+  });
+
+  it.each([
+    ["a", "single character"],
+    ["olmo2-1b.litertlm", "typical model file"],
+    ["..hidden", "leading dots inside a longer name"],
+    ["a".repeat(128), "exactly 128 characters"],
+  ])("accepts %j (%s)", (name) => {
+    expect(() => assertFileName(name)).not.toThrow();
+  });
 });
 
 describe("fileLockName", () => {
@@ -107,5 +130,24 @@ describe("fileLockName", () => {
 
   it("does not let a file name create a nested lock path", () => {
     expect(() => fileLockName("data", "x/y")).toThrow(TypeError);
+  });
+});
+
+describe("sleep", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("rejects immediately when aborted during backoff", async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    // Arrange: start a 1000 ms sleep
+    const pending = sleep(1000, controller.signal);
+    // attach the rejection assertion BEFORE aborting
+    const assertion = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    // call controller.abort()
+    controller.abort();
+    // assert the rejection is an AbortError (check error.name)
+    await assertion;
   });
 });

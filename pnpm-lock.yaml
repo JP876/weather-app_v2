@@ -209,6 +209,9 @@ importers:
       '@fontsource/roboto-mono':
         specifier: ^5.2.8
         version: 5.3.0
+      '@litert-lm/core':
+        specifier: ^0.20.1
+        version: 0.20.1
       '@mui/icons-material':
         specifier: ^7.3.7
         version: 7.3.11(@mui/material@7.3.11(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react@19.3.1)
@@ -997,6 +1000,12 @@ packages:
 
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
+
+  '@litert-lm/core@0.20.1':
+    resolution: {integrity: sha512-zg6vqO8ZFnHj9zlmy0mJCbeKqG8qGgVePJ2DH755v0QRu4wt0jIs3asAb9qmyovFjh8vWOBRMIfT6Eb+1BgLUw==}
+
+  '@litertjs/utils@2.6.0':
+    resolution: {integrity: sha512-eQCk6M2AadRXhPqVn0ax8g9Dgw790Q2cBXfkivBiuSWTUra68KSacglfdok96yKyxHcCDhQnm0wk+xLfNNIX3A==}
 
   '@mediapipe/tasks-vision@0.10.17':
     resolution: {integrity: sha512-CZWV/q6TTe8ta61cZXjfnnHsfWIdFhms03M9T7Cnd5y2mdpylJM0rF1qRq+wsQVRMLz1OYPVEBU9ph2Bx8cxrg==}
@@ -3824,6 +3833,12 @@ snapshots:
       keyv: 5.6.0
 
   '@keyv/serialize@1.1.1': {}
+
+  '@litert-lm/core@0.20.1':
+    dependencies:
+      '@litertjs/utils': 2.6.0
+
+  '@litertjs/utils@2.6.0': {}
 
   '@mediapipe/tasks-vision@0.10.17': {}
 

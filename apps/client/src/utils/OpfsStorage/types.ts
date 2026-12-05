@@ -43,7 +43,21 @@ export type TAction = {
   label: string;
   status: TActionStatus;
   queuedAt: number;
+  progress?: { loaded: number; total?: number };
   cancel: () => void;
 };
 
 export type TLockManager = Pick<LockManager, "request">;
+
+export type TDownloadOptions = {
+  folder?: string;
+  signal?: AbortSignal;
+  maxRetries?: number; // default 3
+  baseDelayMs?: number; // default 500
+  overwrite?: boolean; // default true
+  queueTimeoutMs?: number; // max time waiting for the lock
+};
+
+export type TDownloadProgress = (loaded: number, total?: number) => void;
+
+export type TTrackerListener = (actions: readonly TAction[]) => void;

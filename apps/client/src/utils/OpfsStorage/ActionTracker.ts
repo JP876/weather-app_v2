@@ -1,6 +1,4 @@
-import type { TAction, TActionStatus } from "./types";
-
-type TTrackerListener = (actions: readonly TAction[]) => void;
+import type { TAction, TActionStatus, TTrackerListener } from "./types";
 
 export class ActionTracker {
   private readonly actions = new Map<string, TAction>();
@@ -20,7 +18,11 @@ export class ActionTracker {
    */
   run<T>(
     label: string,
-    start: (signal: AbortSignal, markRunning: () => void) => Promise<T>,
+    start: (
+      signal: AbortSignal,
+      markRunning: () => void,
+      markProgress: (loaded: number, total?: number) => void,
+    ) => Promise<T>,
     options: { queueTimeoutMs?: number } = {},
   ): Promise<T> {
     const id = crypto.randomUUID();
@@ -47,21 +49,27 @@ export class ActionTracker {
 
     const markRunning = () => {
       clearTimeout(timer);
+      // Cancelled while queued: don't resurrect the action as running.
+      if (controller.signal.aborted) return;
       action.status = "running";
       this.notify();
     };
 
-    return start(controller.signal, markRunning)
+    const markProgress = (loaded: number, total?: number) => {
+      // Ignore late updates from a download that was already cancelled or finished.
+      if (action.status !== "running") return;
+      action.progress = { loaded, total };
+      this.notify();
+    };
+
+    return start(controller.signal, markRunning, markProgress)
       .then(
         (value) => {
           this.finish(id, "done");
           return value;
         },
         (error: unknown) => {
-          const stopped =
-            error instanceof DOMException &&
-            (error.name === "AbortError" || error.name === "TimeoutError");
-          this.finish(id, stopped ? "cancelled" : "failed");
+          this.finish(id, controller.signal.aborted ? "cancelled" : "failed");
           throw error;
         },
       )

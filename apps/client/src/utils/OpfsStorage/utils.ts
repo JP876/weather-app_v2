@@ -1,4 +1,5 @@
-import { INVALID_CHARS, LOCK_PREFIX } from "./consts";
+import { INVALID_CHARS, LOCK_PREFIX, NAME_PATTERN } from "./consts";
+import { HttpError } from "./errors";
 import type {
   TLockManager,
   TLockStep,
@@ -103,13 +104,7 @@ export function segmentsOf(path: string): string[] {
 
 /** A file name must be exactly one path segment. */
 export function assertFileName(name: string): void {
-  if (
-    name === "" ||
-    name === "." ||
-    name === ".." ||
-    name.includes("/") ||
-    INVALID_CHARS.test(name)
-  ) {
+  if (!NAME_PATTERN.test(name)) {
     throw new TypeError(`Invalid file name: "${name}"`);
   }
 }
@@ -133,16 +128,16 @@ export async function withFileLock<T>(
   const { mode = "exclusive", ifAvailable, steal, folder, fileName, signal } = options;
   // The Web Locks spec rejects these combinations, so fail early with a clear message.
   if (mode !== "shared" && mode !== "exclusive") {
-    throw new TypeError(`Invalid lock mode: "${String(mode)}"`);
+    throw new DOMException(`Invalid lock mode: "${String(mode)}"`);
   }
   if (steal && mode === "shared") {
-    throw new TypeError("steal requires exclusive mode");
+    throw new DOMException("steal requires exclusive mode");
   }
   if (steal && ifAvailable) {
-    throw new TypeError("steal and ifAvailable cannot be used together");
+    throw new DOMException("steal and ifAvailable cannot be used together");
   }
   if (ifAvailable && signal) {
-    throw new TypeError("signal and ifAvailable cannot be used together");
+    throw new DOMException("signal and ifAvailable cannot be used together");
   }
 
   const name = fileLockName(folder, fileName);
@@ -201,7 +196,24 @@ export async function withHierarchicalLock<T>(
   return runStep(0);
 }
 
-export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+
+    let timer: ReturnType<typeof setTimeout>;
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal!.reason);
+    };
+
+    timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 export async function waitForLock(name: string, where: "held" | "pending") {
   for (let i = 0; i < 200; i++) {
@@ -213,6 +225,18 @@ export async function waitForLock(name: string, where: "held" | "pending") {
   throw new Error(`Lock "${name}" never became ${where}`);
 }
 
+// Waits until exactly `count` entries with this name are held.
+// Exact match, not >=, so a leaked extra holder fails the wait instead of passing.
+export async function waitForHeldCount(name: string, count: number) {
+  for (let i = 0; i < 200; i++) {
+    const snapshot = await navigator.locks.query();
+    const held = (snapshot.held ?? []).filter((l) => l.name === name);
+    if (held.length === count) return;
+    await sleep(10);
+  }
+  throw new Error(`Lock "${name}" never reached ${count} held`);
+}
+
 export async function* guarded(
   keys: AsyncIterable<string>,
   signal?: AbortSignal,
@@ -221,4 +245,11 @@ export async function* guarded(
     signal?.throwIfAborted();
     yield key;
   }
+}
+
+export function isRetryable(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === "AbortError") return false;
+  if (error instanceof HttpError) return error.status >= 500 || error.status === 429;
+  // fetch network failures surface as TypeError
+  return error instanceof TypeError;
 }

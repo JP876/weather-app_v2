@@ -1,18 +1,23 @@
 import { withCatch } from "@weather-sphere/utils";
 import type {
+  TDownloadOptions,
+  TDownloadProgress,
   TOpfsData,
   TOpfsEventMap,
   TOpfsEventName,
   TOpfsListener,
   TOpfsListenerRegistry,
   TSaveOptions,
+  TTrackerListener,
 } from "./types";
 import {
   createListenerRegistry,
   fileLockName,
   guarded,
   isNotFound,
+  isRetryable,
   normalizePath,
+  sleep,
   toStream,
   withFileLock,
   withHierarchicalLock,
@@ -20,6 +25,7 @@ import {
 } from "./utils";
 import { NAME_PATTERN } from "./consts";
 import { ActionTracker } from "./ActionTracker";
+import { HttpError } from "./errors";
 
 class OpfsStorage {
   readonly directoryName;
@@ -105,6 +111,58 @@ class OpfsStorage {
     return directory;
   }
 
+  private async downloadWithRetry(
+    url: string,
+    fileName: string,
+    folder: string,
+    signal: AbortSignal,
+    markProgress: TDownloadProgress,
+    options: TDownloadOptions,
+  ) {
+    const maxRetries = options.maxRetries ?? 3;
+    const baseDelayMs = options.baseDelayMs ?? 500;
+
+    for (let attempt = 0; ; attempt++) {
+      signal.throwIfAborted();
+      try {
+        return await this.fetchAndWrite(url, fileName, folder, signal, markProgress, options);
+      } catch (error) {
+        if (!isRetryable(error) || attempt >= maxRetries) throw error;
+
+        // Exponential backoff with up to 20% jitter to avoid synchronized retries
+        const delay = baseDelayMs * 2 ** attempt;
+        const jitter = delay * 0.2 * Math.random();
+        await sleep(delay + jitter, signal); // rejects immediately on abort
+      }
+    }
+  }
+
+  private async fetchAndWrite(
+    url: string,
+    fileName: string,
+    folder: string,
+    signal: AbortSignal,
+    markProgress: TDownloadProgress,
+    options: TDownloadOptions,
+  ) {
+    // No Range header: every attempt, including one after cancel, starts from zero
+    const response = await fetch(url, { signal });
+    if (!response.ok || !response.body) throw new HttpError(response.status);
+
+    const contentLength = Number(response.headers.get("content-length"));
+    const total = contentLength > 0 ? contentLength : undefined;
+
+    // withProgress reports bytes as they pass through; the tracker throttles the output
+    const stream = withProgress(response.body, total, markProgress);
+
+    // Runs under the exclusive lock held by download(), so saveUnlocked skips locking
+    return this.saveUnlocked(fileName, stream, {
+      folder,
+      overwrite: options.overwrite ?? true,
+      signal,
+    });
+  }
+
   private async saveUnlocked(name: string, data: TOpfsData, options: TSaveOptions = {}) {
     const folder = options?.folder || this.directoryName;
     const fileName = this.validateName(name);
@@ -127,7 +185,7 @@ class OpfsStorage {
         this.emit("saveProgress", { folder, name: fileName, loaded, total: t });
       });
 
-      await tracked.pipeTo(writable, { preventClose: true });
+      await tracked.pipeTo(writable, { preventClose: true, signal: options?.signal });
 
       this.emit("saveCommitting", { folder, name: fileName });
       await writable.close();
@@ -163,6 +221,24 @@ class OpfsStorage {
         );
       },
       { queueTimeoutMs: 10_000 },
+    );
+  }
+
+  async download(name: string, url: string, options: TDownloadOptions = {}) {
+    const folder = normalizePath(options.folder ?? this.directoryName);
+    const fileName = this.validateName(name);
+
+    return this.tracker.run(
+      `download ${folder}/${fileName}`,
+      (signal, markRunning, markProgress) =>
+        withHierarchicalLock(
+          () => {
+            markRunning();
+            return this.downloadWithRetry(url, fileName, folder, signal, markProgress, options);
+          },
+          { folder, fileName, mode: "exclusive", signal },
+        ),
+      { queueTimeoutMs: options.queueTimeoutMs },
     );
   }
 
@@ -336,6 +412,10 @@ class OpfsStorage {
       folder,
       fileName: name,
     });
+  }
+
+  subscribeActions(listener: TTrackerListener) {
+    return this.tracker.subscribe(listener);
   }
 
   on<K extends TOpfsEventName>(event: K, listener: TOpfsListener<K>) {

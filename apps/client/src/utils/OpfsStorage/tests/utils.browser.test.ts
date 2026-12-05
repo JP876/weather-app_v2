@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sleep, waitForLock, withFileLock, withHierarchicalLock } from "../utils";
+import { sleep, waitForHeldCount, waitForLock, withFileLock, withHierarchicalLock } from "../utils";
 import { LOCK_PREFIX } from "../consts";
 
 function deferred() {
@@ -106,39 +106,41 @@ describe("withFileLock", () => {
       callback(null),
   );
 
-  it("requests an exclusive lock by default and returns the task result", async () => {
+  it("defaults to an exclusive lock", async () => {
     const folder = `t-${crypto.randomUUID()}`;
-    const result = await withFileLock(async () => 42, { folder, fileName: "f" });
-    expect(result).toBe(42);
+    const mode = await withFileLock(async (lock) => lock?.mode, { folder, fileName: "f" });
+    expect(mode).toBe("exclusive");
   });
 
-  it("forwards ifAvailable and steal to the lock manager", async () => {
+  it("rejects a queued request when its signal aborts", async () => {
     const folder = `t-${crypto.randomUUID()}`;
-    // steal requires exclusive mode, and ifAvailable can't be combined with steal,
-    // so forward ifAvailable alone
-    const result = await withFileLock(async (lock) => lock, {
-      folder,
-      fileName: "f",
-      ifAvailable: true,
-    });
-    expect(result).not.toBeNull();
-  });
+    const name = `opfs:${folder}/f`;
+    const release = deferred();
+    const holder = withFileLock(async () => release.promise, { folder, fileName: "f" });
+    await waitForLock(name, "held");
 
-  it("forwards signal to the lock manager", async () => {
-    const folder = `t-${crypto.randomUUID()}`;
     const controller = new AbortController();
-    const result = await withFileLock(async () => "ok", {
+    const queued = withFileLock(async () => "ran", {
       folder,
       fileName: "f",
       signal: controller.signal,
     });
-    expect(result).toBe("ok");
+    // Requires waitForLock to support "pending" (queued requests), not only "held"
+    await waitForLock(name, "pending");
+    controller.abort();
+
+    const error = await queued.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DOMException);
+    expect((error as DOMException).name).toBe("AbortError");
+
+    release.resolve();
+    await holder;
   });
 
   it("rejects steal with shared mode without requesting a lock", async () => {
     await expect(
       withFileLock(async () => null, { folder: "d", fileName: "f", mode: "shared", steal: true }),
-    ).rejects.toThrow(TypeError);
+    ).rejects.toThrow(DOMException);
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -150,14 +152,14 @@ describe("withFileLock", () => {
         steal: true,
         ifAvailable: true,
       }),
-    ).rejects.toThrow(TypeError);
+    ).rejects.toThrow(DOMException);
     expect(request).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown mode", async () => {
     await expect(
       withFileLock(async () => null, { folder: "d", fileName: "f", mode: "read" as LockMode }),
-    ).rejects.toThrow(TypeError);
+    ).rejects.toThrow(DOMException);
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -166,6 +168,60 @@ describe("withFileLock", () => {
       TypeError,
     );
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it("holds two shared locks at once and blocks exclusive until both release", async () => {
+    const folder = `t-${crypto.randomUUID()}`;
+    const name = `opfs:${folder}/f`;
+
+    const releaseA = deferred();
+    const releaseB = deferred();
+
+    let sharedA: Promise<unknown> | undefined;
+    let sharedB: Promise<unknown> | undefined;
+    let exclusive: Promise<unknown> | undefined;
+
+    try {
+      sharedA = withFileLock(async () => releaseA.promise, {
+        folder,
+        fileName: "f",
+        mode: "shared",
+      });
+      sharedB = withFileLock(async () => releaseB.promise, {
+        folder,
+        fileName: "f",
+        mode: "shared",
+      });
+      // Both shared requests must be granted together, not one after the other.
+      await waitForHeldCount(name, 2);
+      // Queue the exclusive request only after both shared locks are held,
+      // so it is guaranteed to queue behind them.
+      exclusive = withFileLock(async (lock) => lock?.mode, { folder, fileName: "f" });
+      await waitForLock(name, "pending");
+
+      // Exclusive must still be waiting: the two shared holders are untouched.
+      const snapshot = await navigator.locks.query();
+      expect((snapshot.held ?? []).filter((l) => l.name === name)).toHaveLength(2);
+
+      // Release one shared holder. Exclusive must still wait for the second.
+      releaseA.resolve();
+      await sharedA;
+      await waitForHeldCount(name, 1);
+
+      releaseB.resolve();
+      await sharedB;
+
+      // With both shared holders gone, exclusive runs and reports its mode.
+      expect(await exclusive).toBe("exclusive");
+      // Nothing should still hold this name once the task has returned.
+      const after = await navigator.locks.query();
+      expect((after.held ?? []).filter((l) => l.name === name)).toHaveLength(0);
+    } finally {
+      // Runs on failure too, so no held locks leak into later tests.
+      releaseA.resolve();
+      releaseB.resolve();
+      await Promise.allSettled([sharedA, sharedB, exclusive].filter(Boolean));
+    }
   });
 });
 
@@ -222,7 +278,7 @@ describe("withFileLock: steal", () => {
     expect((holderResult as DOMException).name).toBe("AbortError");
   });
 
-  it("leaves the lock held by the stealer after the holder finishes", async () => {
+  it("leaves the lock held by the stealer after the holder is aborted", async () => {
     const folder = `t-${crypto.randomUUID()}`;
     const name = `opfs:${folder}/f`;
     const releaseHolder = deferred();
@@ -238,15 +294,20 @@ describe("withFileLock: steal", () => {
       fileName: "f",
       steal: true,
     });
-    await waitForLock(name, "held");
 
-    // The holder was already aborted by the steal; releasing it must not free the stealer's lock
-    releaseHolder.resolve();
-    await holder;
+    // The holder rejects with AbortError once the steal is granted,
+    // so this await proves the steal happened without releasing anything.
+    const holderError = await holder;
+    expect((holderError as DOMException).name).toBe("AbortError");
 
     const snapshot = await navigator.locks.query();
-    const heldByStealer = snapshot.held?.filter((l) => l.name === name) ?? [];
-    expect(heldByStealer.length).toBe(1);
+    const heldByName = snapshot.held?.filter((l) => l.name === name) ?? [];
+    expect(heldByName).toHaveLength(1);
+
+    // Releasing the old holder now must not affect the stealer's lock
+    releaseHolder.resolve();
+    const stillHeld = await navigator.locks.query();
+    expect(stillHeld.held?.filter((l) => l.name === name)).toHaveLength(1);
 
     releaseStealer.resolve();
     await stealer;
