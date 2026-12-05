@@ -10,6 +10,7 @@ import { GRID_GAP, NUM_OF_COLUMNS } from "./consts";
 import useSnackbar from "./hooks/useSnackbar";
 import { FooterContainer } from "./components/Footer/styledComps";
 import { WeatherForecastContainer } from "./components/WeatherForecast/stlyedComps";
+import useOpfsStorageSync from "./hooks/useOpfsStorageSync";
 
 const EarthMain = lazy(() => import("./components/Earth"));
 const SelectedCityMain = lazy(() => import("./components/Earth/SelectedCity"));
@@ -118,6 +119,8 @@ const App = () => {
       clearInterval(interval);
     };
   }, []);
+
+  useOpfsStorageSync();
 
   return (
     <Main>

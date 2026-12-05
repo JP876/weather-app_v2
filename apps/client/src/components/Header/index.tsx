@@ -62,8 +62,6 @@ const HeaderMain = () => {
     <HeaderContainer component="header" onlyBottomShadow>
       <HeaderLogo />
 
-      {/* <AiTest /> */}
-
       <Stack direction="row" alignItems="center" gap={2}>
         <Clock />
         <ThemeMode />
