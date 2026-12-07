@@ -45,8 +45,6 @@ export type TRunOptions = {
   onCreated?: (id: string) => void;
 };
 
-export type TLockManager = Pick<LockManager, "request">;
-
 export type TDownloadOptions = {
   folder?: string;
   signal?: AbortSignal;

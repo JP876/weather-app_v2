@@ -24,22 +24,20 @@ import { fileLockName } from "../../../../utils/OpfsStorage/utils";
 
 type TModelOption = {
   name: string;
-  description?: string;
   url: string;
+  size: string;
 };
 
 const modelsOptions: TModelOption[] = [
   {
-    name: "gemma-4-E4B-it-gpu.litertlm",
-    url: "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-gpu.litertlm",
+    name: "gemma-4-E4B-it-web.litertlm",
+    url: "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-web.litertlm",
+    size: "2.97 GB",
   },
   {
-    name: "gemma-4-E2B-it-litert-lm",
-    url: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm",
-  },
-  {
-    name: "OLMo-2-1B-Instruct",
-    url: "https://huggingface.co/litert-community/OLMo-2-1B-Instruct/resolve/web/OLMo-2-1B-Instruct_q4_block32_ekv4096.litertlm",
+    name: "gemma-4-E2B-it-web.litertlm",
+    url: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm",
+    size: "2.01 GB",
   },
 ];
 

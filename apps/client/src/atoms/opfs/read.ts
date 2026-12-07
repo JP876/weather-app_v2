@@ -1,38 +1,53 @@
 import { atom } from "jotai";
 
 import { fileBlobAtom, fileExistsAtom, fileStateAtom, storageAtom } from ".";
-import { fileLockName } from "../../utils/OpfsStorage/utils";
+import { fileLockName, normalizePath } from "../../utils/OpfsStorage/utils";
 import { ACTIVE_STATUSES } from "./consts";
 import { patchState, removeBlob } from "./utils";
+import type { TFileBlobAtom, TOpfsFileStatus } from "./types";
 
 type TRefreshFileOptions = {
   fileName: string;
   folder?: string;
 };
 
+/** Adds or replaces one entry by path, keeping the array free of duplicates. */
+function upsertBlob(prev: TFileBlobAtom[], entry: TFileBlobAtom): TFileBlobAtom[] {
+  return prev.some((v) => v.lockKey === entry.lockKey)
+    ? prev.map((v) => (v.lockKey === entry.lockKey ? entry : v))
+    : [...prev, entry];
+}
+
 export const refreshFileAtom = atom(
   null,
   async (get, set, { fileName, folder }: TRefreshFileOptions) => {
     const storage = get(storageAtom);
-    const key = fileLockName(folder || storage.directoryName, fileName);
+    const resolvedFolder = normalizePath(folder ?? storage.directoryName);
+    const key = fileLockName(resolvedFolder, fileName);
 
     const current = get(fileStateAtom)[key]?.status;
     if (current && ACTIVE_STATUSES.has(current)) return;
 
     try {
-      const file = await storage.read(fileName, async (f) => f);
-      if (file) {
-        set(fileBlobAtom, (prev) => ({ ...prev, [key]: file }));
-        set(fileStateAtom, (prev) =>
-          patchState(prev, key, {
+      // read() returns null when the file is missing and does not call fn,
+      // so the missing-file case has to be handled from the return value.
+      const result = await storage.read(
+        fileName,
+        async (file) => {
+          set(fileBlobAtom, (prev) => upsertBlob(prev, { file, fileName, lockKey: key }));
+          const next: TOpfsFileStatus = {
             status: "done",
             cancel: undefined,
             progress: undefined,
             error: undefined,
             errorMessage: undefined,
-          }),
-        );
-      } else {
+          };
+          set(fileStateAtom, (prev) => patchState(prev, key, next));
+        },
+        { folder: resolvedFolder },
+      );
+
+      if (result === null) {
         set(fileBlobAtom, (prev) => removeBlob(prev, key));
         set(fileStateAtom, (prev) => patchState(prev, key, { status: "idle", cancel: undefined }));
       }
@@ -72,9 +87,7 @@ export const refreshFolderAtom = atom(null, async (get, set) => {
 
   const present = new Set(names.map((name) => fileLockName(folder, name)));
 
-  set(fileBlobAtom, (prev) => {
-    return Object.fromEntries(Object.entries(prev).filter(([key]) => present.has(key)));
-  });
+  set(fileBlobAtom, (prev) => prev.filter((b) => present.has(b.lockKey)));
   set(fileStateAtom, (prev) => {
     return Object.fromEntries(
       Object.entries(prev).filter(

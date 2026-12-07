@@ -1,7 +1,7 @@
 import { sleep } from "@weather-sphere/utils";
 import { INVALID_CHARS, LOCK_PREFIX, NAME_PATTERN } from "./consts";
 import { HttpError } from "./errors";
-import type { TLockManager, TLockStep } from "./types";
+import type { TLockStep } from "./types";
 
 export const isNotFound = (error: unknown) => {
   return error instanceof DOMException && error.name === "NotFoundError";
@@ -19,15 +19,16 @@ export function isOpfsSupported() {
  * "a/../b"  -> throws
  */
 export function normalizePath(path: string): string {
-  if (INVALID_CHARS.test(path)) {
+  // Accept "opfs:models" as well as "models". The prefix belongs to lock names only.
+  const withoutPrefix = path.replace(/^opfs:/, "");
+
+  if (INVALID_CHARS.test(withoutPrefix)) {
     throw new TypeError(`Invalid character in path: "${path}"`);
   }
+
   const segments: string[] = [];
-  for (const segment of path.split("/")) {
-    // Empty segments come from leading, trailing, or doubled slashes.
-    // "." means "current directory", so it adds nothing.
+  for (const segment of withoutPrefix.split("/")) {
     if (segment === "" || segment === ".") continue;
-    // Reject traversal here, before it can reach the file system.
     if (segment === "..") {
       throw new TypeError(`Path traversal is not allowed: "${path}"`);
     }
@@ -62,7 +63,7 @@ type TWithFileLockOptions = LockOptions & {
 export async function withFileLock<T>(
   task: (lock: Lock | null) => Promise<T>,
   options: TWithFileLockOptions,
-  locks: TLockManager = navigator.locks,
+  locks: LockManager = navigator.locks,
 ): Promise<T> {
   const { mode = "exclusive", ifAvailable, steal, folder, fileName, signal } = options;
   // The Web Locks spec rejects these combinations, so fail early with a clear message.
@@ -137,14 +138,33 @@ export async function withHierarchicalLock<T>(
   return runStep(0);
 }
 
-export async function waitForLock(name: string, where: "held" | "pending") {
-  for (let i = 0; i < 200; i++) {
-    const snapshot = await navigator.locks.query();
+type TWaitForLockOptions = {
+  timeoutMs?: number;
+  intervalMs?: number;
+  signal?: AbortSignal;
+  locks?: LockManager;
+};
+
+export async function waitForLock(
+  name: string,
+  where: "held" | "pending",
+  options: TWaitForLockOptions = {},
+): Promise<void> {
+  const { timeoutMs = 2000, intervalMs = 10, signal, locks = navigator.locks } = options;
+  const deadline = Date.now() + timeoutMs;
+
+  while (true) {
+    signal?.throwIfAborted();
+
+    const snapshot = await locks.query();
     const list = where === "held" ? (snapshot.held ?? []) : (snapshot.pending ?? []);
     if (list.some((lock) => lock.name === name)) return;
-    await sleep(10);
+
+    if (Date.now() >= deadline) {
+      throw new Error(`Lock "${name}" never became ${where} within ${timeoutMs} ms`);
+    }
+    await sleep(intervalMs, signal);
   }
-  throw new Error(`Lock "${name}" never became ${where}`);
 }
 
 // Waits until exactly `count` entries with this name are held.
@@ -159,6 +179,10 @@ export async function waitForHeldCount(name: string, count: number) {
   throw new Error(`Lock "${name}" never reached ${count} held`);
 }
 
+/**
+ * Re-yields items from a source, checking for cancellation before each one.
+ * Without the check, a cancelled read could keep yielding until the folder ends.
+ */
 export async function* guarded(
   keys: AsyncIterable<string>,
   signal?: AbortSignal,
@@ -174,4 +198,19 @@ export function isRetryable(error: unknown): boolean {
   if (error instanceof HttpError) return error.status >= 500 || error.status === 429;
   // fetch network failures surface as TypeError
   return error instanceof TypeError;
+}
+
+/**
+ * Returns true if a lock for this file is currently granted in any tab.
+ * The result is a snapshot: the lock may be released right after this returns.
+ */
+export async function isFileLockHeld(
+  folder: string,
+  fileName: string,
+  mode?: "shared" | "exclusive",
+  locks: LockManager = navigator.locks,
+): Promise<boolean> {
+  const name = fileLockName(folder, fileName);
+  const { held = [] } = await locks.query();
+  return held.some((lock) => lock.name === name && (mode === undefined || lock.mode === mode));
 }

@@ -1,6 +1,6 @@
 import { HttpError } from "../../utils/OpfsStorage/errors";
 import { LABEL_PREFIX } from "./consts";
-import type { TDownloadStatus } from "./types";
+import type { TDownloadStatus, TFileBlobAtom } from "./types";
 
 export function modelNameFromLabel(label: string): string | undefined {
   if (!label.startsWith(LABEL_PREFIX)) return undefined;
@@ -29,9 +29,8 @@ export function patchState<T extends { status: TDownloadStatus }>(
   return { ...prev, [key]: { ...(prev[key] ?? { status: "idle" }), ...patch } as T };
 }
 
-export function removeBlob(prev: Record<string, File>, key: string): Record<string, File> {
-  const { [key]: _removed, ...rest } = prev;
-  return rest;
+export function removeBlob(prev: TFileBlobAtom[], lockKey: string): TFileBlobAtom[] {
+  return prev.filter((value) => value.lockKey !== lockKey);
 }
 
 export function parseFileLabel(label: string): { folder: string; name: string } {

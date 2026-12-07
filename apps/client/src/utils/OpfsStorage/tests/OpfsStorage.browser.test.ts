@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await storage.clear();
+  await storage.clearFolder();
 });
 
 describe("save", () => {

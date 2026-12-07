@@ -63,16 +63,31 @@ describe("normalizePath", () => {
     ["/a/b/", "a/b"],
     ["a//b", "a/b"],
     ["./a/./b", "a/b"],
+    // The prefix belongs to lock names, so it is stripped from folder paths.
+    ["opfs:models", "models"],
+    ["opfs:models/sub", "models/sub"],
+    // Names that merely contain dots are valid segments, not traversal.
+    ["a..b", "a..b"],
+    ["...", "..."],
   ])("normalizes %j to %j", (input, expected) => {
     expect(normalizePath(input)).toBe(expected);
   });
 
-  it.each(["..", "../x", "a/../b", "a/.."])("rejects traversal in %j", (path) => {
+  it.each(["..", "../x", "a/../b", "a/..", "opfs:../x", "./../x"])(
+    "rejects traversal in %j",
+    (path) => {
+      expect(() => normalizePath(path)).toThrow(TypeError);
+    },
+  );
+
+  it.each(["a\\b", "a\0b", "opfs:a\\b"])("rejects invalid characters in %j", (path) => {
     expect(() => normalizePath(path)).toThrow(TypeError);
   });
 
-  it.each(["a\\b", "a\0b"])("rejects invalid characters in %j", (path) => {
-    expect(() => normalizePath(path)).toThrow(TypeError);
+  // Normalizing an already normalized path must not change it.
+  it.each(["models", "models/sub", "", "opfs:models"])("is idempotent for %j", (input) => {
+    const once = normalizePath(input);
+    expect(normalizePath(once)).toBe(once);
   });
 });
 

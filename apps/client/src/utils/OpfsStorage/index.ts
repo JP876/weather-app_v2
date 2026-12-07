@@ -237,13 +237,21 @@ class OpfsStorage {
 
   private async readUnlocked<T>(
     name: string,
-    folder: string = this.directoryName,
     fn: (file: File) => Promise<T>,
+    options?: { folder?: string },
   ): Promise<T | null> {
-    const handle = await this.findFileHandle(name, folder);
+    const handle = await this.findFileHandle(name, options?.folder);
     if (!handle) return null;
 
-    const file = await handle.getFile();
+    // Only getFile() can fail with NotFoundError here, if the file is
+    // deleted after the lookup. Errors thrown by fn must propagate.
+    let file: File;
+    try {
+      file = await handle.getFile();
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
     return fn(file);
   }
 
@@ -257,8 +265,8 @@ class OpfsStorage {
     fn: (file: File) => Promise<T>,
     options?: { folder?: string },
   ): Promise<T | null> {
-    const folder = options?.folder || this.directoryName;
-    return withFileLock(() => this.readUnlocked(name, folder, fn), {
+    const folder = normalizePath(options?.folder ?? this.directoryName);
+    return withFileLock(() => this.readUnlocked(name, fn, { folder }), {
       mode: "shared",
       folder,
       fileName: name,
@@ -314,6 +322,38 @@ class OpfsStorage {
       },
       { signal: options.signal, folder, mode: "shared" },
     );
+  }
+
+  /**
+   * Reads every file in a folder, passing each File and its name to `fn`.
+   * Returns the results for files that still exist when they are read.
+   */
+  async readAll<T>(
+    fn: (file: File, name: string) => Promise<T>,
+    options?: { folder?: string; signal?: AbortSignal },
+  ): Promise<T[]> {
+    const folder = normalizePath(options?.folder ?? this.directoryName);
+
+    // Step 1: collect file names while holding a shared lock on the folder.
+    // The lock is released when the callback returns, so names never leak out.
+    const names = await this.withEntries(
+      async (entries) => {
+        const collected: string[] = [];
+        for await (const name of entries) collected.push(name);
+        return collected;
+      },
+      { folder, signal: options?.signal },
+    );
+
+    // Step 2: read each file with its own shared file lock.
+    // A file may be deleted after listing, so read() can return null.
+    const results: T[] = [];
+    for (const name of names) {
+      options?.signal?.throwIfAborted();
+      const value = await this.read(name, (file) => fn(file, name), { folder });
+      if (value !== null) results.push(value);
+    }
+    return results;
   }
 
   async clearFolder(

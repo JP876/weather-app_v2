@@ -1,15 +1,16 @@
-import { useMemo, useRef, useState } from "react";
 import { Backend, Engine } from "@litert-lm/core";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
+import { useRef, useState } from "react";
+import { useAtomValue } from "jotai";
 
-import OpfsStorage from "../../utils/OpfsStorage";
+import { storageAtom } from "../../atoms/opfs";
 
 const AiTest = () => {
   const engineRef = useRef<Engine | null>(null);
-
-  const storage = useMemo(() => new OpfsStorage(""), []);
   const [loading, setLoading] = useState({ create: false, start: false });
+
+  const storage = useAtomValue(storageAtom);
 
   const deleteEngine = async () => {
     if (!engineRef.current) return;
@@ -22,27 +23,31 @@ const AiTest = () => {
   const createEngine = async () => {
     setLoading((prev) => ({ ...prev, create: true }));
     try {
-      const backend = Backend.CPU;
+      const backend = Backend.GPU;
       const t0 = performance.now();
 
-      engineRef.current = await storage.read(
-        "olmo2-1b.litertlm",
-        async (file) => {
-          return await Engine.create({
-            model: file,
-            backend,
-            mainExecutorSettings: { maxNumTokens: 192 },
-          });
-        },
-        { folder: "models" },
-      );
+      const options = {
+        backend: Backend.GPU,
+        model: "gemma-4-E2B-it-web.litertlm",
+      };
+
+      engineRef.current = await storage.read(options.model, async (file) => {
+        return await Engine.create({
+          model: file,
+          backend,
+          mainExecutorSettings: { maxNumTokens: 2048 },
+          benchmarkEnabled: true,
+        });
+      });
       const loadMs = performance.now() - t0;
 
       console.table([
         {
           step: "Engine.create",
+          model: options.model,
           durationMs: loadMs.toFixed(1),
-          backend: backend === Backend.GPU ? "GPU" : "CPU",
+          backend: options.backend === Backend.GPU ? "GPU" : "CPU",
+          benchmark: true,
         },
       ]);
     } catch (err) {
@@ -69,22 +74,25 @@ const AiTest = () => {
       const t1 = performance.now();
       const response = await conversation.sendMessage({
         role: "user",
-        content: "Write a joke",
+        content: "Start your answer with the word HELLO.",
       });
 
+      const benchmark = await conversation.getBenchmarkInfo();
       const genMs = performance.now() - t1;
-
-      const generatedTokens = response.executor_stats?.metrics?.plain_steps;
-      const tokensPerSecond = generatedTokens ? generatedTokens / (genMs / 1000) : null;
 
       console.table([
         {
           step: "sendMessage",
+          reason: response.finish_reason,
           durationMs: genMs.toFixed(1),
-          generatedTokens,
-          tokensPerSecond: tokensPerSecond?.toFixed(2),
+          timeToFirst: benchmark.timeToFirstTokenInSecond.toFixed(1),
+          decodeCount: benchmark.lastDecodeTokenCount,
+          decodeTime: benchmark.lastDecodeTokensPerSecond.toFixed(1),
+          lastPrefill: benchmark.lastPrefillTokenCount,
+          lastPrefillTime: benchmark.lastPrefillTokensPerSecond.toFixed(1),
         },
       ]);
+
       console.log(response);
       await conversation.delete();
     } catch (err) {

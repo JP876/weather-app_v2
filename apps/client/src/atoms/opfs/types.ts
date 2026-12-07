@@ -25,3 +25,5 @@ export type TFolderDeleteState = {
   actionId?: string;
   errorMessage?: string;
 };
+
+export type TFileBlobAtom = { file: File; lockKey: string; fileName: string };
