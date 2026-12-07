@@ -20,3 +20,24 @@ export function toErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return "Unknown download error";
 }
+
+export function patchState<T extends { status: TDownloadStatus }>(
+  prev: Record<string, T>,
+  key: string,
+  patch: Partial<T>,
+): Record<string, T> {
+  return { ...prev, [key]: { ...(prev[key] ?? { status: "idle" }), ...patch } as T };
+}
+
+export function removeBlob(prev: Record<string, File>, key: string): Record<string, File> {
+  const { [key]: _removed, ...rest } = prev;
+  return rest;
+}
+
+export function parseFileLabel(label: string): { folder: string; name: string } {
+  const path = label.replace(/^opfs:/, "");
+  const index = path.lastIndexOf("/");
+  return index === -1
+    ? { folder: "", name: path }
+    : { folder: path.slice(0, index), name: path.slice(index + 1) };
+}

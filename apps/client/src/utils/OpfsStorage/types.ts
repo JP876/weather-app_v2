@@ -1,22 +1,5 @@
 export type TOpfsData = ArrayBuffer | Uint8Array<ArrayBuffer> | Blob | ReadableStream<Uint8Array>;
 
-type TOpfsMutationMap = {
-  fileSaved: { folder: string; name: string };
-  fileDeleted: { folder: string; name: string };
-  folderCreated: { path: string };
-  folderDeleted: { path: string };
-  cleared: { folder: string };
-  saveProgress: { folder: string; name: string; loaded: number; total?: number };
-  readProgress: { folder: string; name: string; loaded: number; total?: number };
-  saveCommitting: { folder: string; name: string };
-};
-
-export type TOpfsOperation = keyof TOpfsMutationMap;
-
-export type TOpfsChange = {
-  [K in TOpfsOperation]: { operation: K } & TOpfsMutationMap[K];
-}[TOpfsOperation];
-
 export type TSaveOptions = {
   folder?: string;
   totalBytes?: number;
@@ -26,13 +9,40 @@ export type TSaveOptions = {
 export type TLockStep = { lockName: string; mode: "exclusive" | "shared" };
 
 export type TActionStatus = "queued" | "running" | "done" | "cancelled" | "failed";
+export type TActionOperation = "save" | "download" | "clearFolder" | "deleteFolder" | "deleteFile";
+
 export type TAction = {
   id: string;
   label: string;
+  operation: TActionOperation;
   status: TActionStatus;
   queuedAt: number;
   progress?: { loaded: number; total?: number };
   cancel: () => void;
+};
+export type TActionFilter = {
+  id?: string;
+  label?: string;
+  operation?: TActionOperation | readonly TActionOperation[];
+  /** Applies when `operation` is set. Default: true. */
+  includeFinished?: boolean;
+};
+
+export type TActionTrackerConfig = {
+  visibleAfterFinish?: number;
+  progressThrottleMs?: number;
+};
+
+export type TSubscription = {
+  listener: TTrackerListener;
+  filter?: TActionFilter;
+  /** Ids of finished actions already delivered to this subscriber. */
+  reportedFinished: Set<string>;
+};
+
+export type TRunOptions = {
+  queueTimeoutMs?: number;
+  onCreated?: (id: string) => void;
 };
 
 export type TLockManager = Pick<LockManager, "request">;

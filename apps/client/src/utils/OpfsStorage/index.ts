@@ -1,12 +1,16 @@
 import { sleep, toStream, withCatch, withProgress } from "@weather-sphere/utils";
 import type {
+  TActionFilter,
   TDownloadOptions,
   TDownloadProgress,
   TOpfsData,
+  TRunOptions,
   TSaveOptions,
   TTrackerListener,
 } from "./types";
 import {
+  ancestorLockNames,
+  assertFileName,
   fileLockName,
   guarded,
   isNotFound,
@@ -22,8 +26,6 @@ import { HttpError } from "./errors";
 class OpfsStorage {
   readonly directoryName;
   private rootPromise: Promise<FileSystemDirectoryHandle> | null = null;
-
-  private readonly protectedFiles = new Set<string>();
 
   readonly tracker = new ActionTracker();
 
@@ -44,14 +46,6 @@ class OpfsStorage {
       this.rootPromise = promise;
     }
     return this.rootPromise;
-  }
-
-  protect(name: string, folder = this.directoryName) {
-    this.protectedFiles.add(fileLockName(folder, name));
-  }
-
-  unprotect(name: string, folder = this.directoryName) {
-    this.protectedFiles.delete(fileLockName(folder, name));
   }
 
   private validateName(name: string): string {
@@ -95,25 +89,24 @@ class OpfsStorage {
   private async downloadWithRetry(
     url: string,
     fileName: string,
-    folder: string,
-    signal: AbortSignal,
     markProgress: TDownloadProgress,
-    options: TDownloadOptions,
+    options: Omit<TDownloadOptions, "signal"> & { signal: AbortSignal },
   ) {
     const maxRetries = options.maxRetries ?? 3;
     const baseDelayMs = options.baseDelayMs ?? 500;
 
     for (let attempt = 0; ; attempt++) {
-      signal.throwIfAborted();
+      options.signal.throwIfAborted();
+
       try {
-        return await this.fetchAndWrite(url, fileName, folder, signal, markProgress, options);
+        return await this.fetchAndWrite(url, fileName, markProgress, options);
       } catch (error) {
-        if (!isRetryable(error) || attempt >= maxRetries) throw error;
+        if (!isRetryable(error) || attempt >= maxRetries || options.signal.aborted) throw error;
 
         // Exponential backoff with up to 20% jitter to avoid synchronized retries
         const delay = baseDelayMs * 2 ** attempt;
         const jitter = delay * 0.2 * Math.random();
-        await sleep(delay + jitter, signal); // rejects immediately on abort
+        await sleep(delay + jitter, options.signal); // rejects immediately on abort
       }
     }
   }
@@ -121,13 +114,11 @@ class OpfsStorage {
   private async fetchAndWrite(
     url: string,
     fileName: string,
-    folder: string,
-    signal: AbortSignal,
     markProgress: TDownloadProgress,
-    options: TDownloadOptions,
+    options: Omit<TDownloadOptions, "signal"> & { signal: AbortSignal },
   ) {
     // No Range header: every attempt, including one after cancel, starts from zero
-    const response = await fetch(url, { signal });
+    const response = await fetch(url, { signal: options.signal });
     if (!response.ok || !response.body) throw new HttpError(response.status);
 
     const contentLength = Number(response.headers.get("content-length"));
@@ -138,9 +129,9 @@ class OpfsStorage {
 
     // Runs under the exclusive lock held by download(), so saveUnlocked skips locking
     return this.saveUnlocked(fileName, stream, {
-      folder,
+      folder: options.folder,
       overwrite: options.overwrite ?? true,
-      signal,
+      signal: options.signal,
     });
   }
 
@@ -178,11 +169,10 @@ class OpfsStorage {
 
   async save(name: string, data: TOpfsData, options: TSaveOptions = {}) {
     const folder = options?.folder || this.directoryName;
-    if (this.protectedFiles.has(fileLockName(folder, name))) {
-      throw new Error(`File is protected: ${name}`);
-    }
+
     return this.tracker.run(
-      `Saving ${name}`,
+      fileLockName(folder, name),
+      "save",
       (signal, markRunning) => {
         return withHierarchicalLock(
           async () => {
@@ -202,12 +192,14 @@ class OpfsStorage {
     const fileName = this.validateName(name);
 
     return this.tracker.run(
-      `download ${folder}/${fileName}`,
+      fileLockName(folder, fileName),
+      "download",
       (signal, markRunning, markProgress) =>
         withHierarchicalLock(
-          () => {
+          (taskSignal) => {
+            taskSignal.throwIfAborted();
             markRunning();
-            return this.downloadWithRetry(url, fileName, folder, signal, markProgress, options);
+            return this.downloadWithRetry(url, fileName, markProgress, { ...options, signal });
           },
           { folder, fileName, mode: "exclusive", signal },
         ),
@@ -215,7 +207,7 @@ class OpfsStorage {
     );
   }
 
-  async readStreamUnlocked<T>(
+  private async readStreamUnlocked<T>(
     name: string,
     fn: (stream: ReadableStream<Uint8Array>, file: File) => Promise<T>,
     options?: { folder?: string },
@@ -243,7 +235,7 @@ class OpfsStorage {
     });
   }
 
-  async readUnlocked<T>(
+  private async readUnlocked<T>(
     name: string,
     folder: string = this.directoryName,
     fn: (file: File) => Promise<T>,
@@ -274,7 +266,24 @@ class OpfsStorage {
   }
 
   async exists(name: string, folder: string = this.directoryName): Promise<boolean> {
-    return (await this.findFileHandle(name, folder)) !== null;
+    const folderPath = normalizePath(folder);
+    assertFileName(name);
+
+    return withFileLock(
+      async () => {
+        try {
+          const directory = await this.resolveDirectory(folderPath, { create: false });
+          const fileHandle = await directory.getFileHandle(name, { create: false });
+
+          const file = await fileHandle.getFile();
+          return !!file.size;
+        } catch (error) {
+          if (isNotFound(error)) return false;
+          throw error;
+        }
+      },
+      { folder: folderPath, fileName: name, mode: "shared" },
+    );
   }
 
   async list(folder: string = this.directoryName): Promise<string[]> {
@@ -307,16 +316,42 @@ class OpfsStorage {
     );
   }
 
-  async clear(folder: string = this.directoryName) {
-    const [error, directory] = await withCatch(this.resolveDirectory(folder, { create: false }));
+  async clearFolder(
+    folder: string = this.directoryName,
+    options: { queueTimeoutMs?: number } = {},
+  ) {
+    const normalized = normalizePath(folder);
 
-    if (error !== null) {
-      if (isNotFound(error)) return;
-      throw error;
-    }
-    for await (const name of directory.keys()) {
-      await directory.removeEntry(name, { recursive: true });
-    }
+    return this.tracker.run(
+      normalized,
+      "clearFolder",
+      (signal, markRunning) =>
+        withHierarchicalLock(
+          async (taskSignal) => {
+            taskSignal.throwIfAborted();
+            markRunning();
+
+            const [error, directory] = await withCatch(
+              this.resolveDirectory(normalized, { create: false }),
+            );
+            if (error !== null) {
+              if (isNotFound(error)) return;
+              throw error;
+            }
+
+            // Collect names first so we don't modify the directory while iterating it.
+            const names: string[] = [];
+            for await (const name of directory.keys()) names.push(name);
+
+            for (const name of names) {
+              taskSignal.throwIfAborted();
+              await directory.removeEntry(name, { recursive: true });
+            }
+          },
+          { folder: normalized, mode: "exclusive", signal },
+        ),
+      { queueTimeoutMs: options.queueTimeoutMs },
+    );
   }
 
   async createFolder(path: string): Promise<void> {
@@ -329,26 +364,46 @@ class OpfsStorage {
     }
   }
 
-  async deleteFolder(path: string): Promise<boolean> {
-    const segments = this.splitPath(path);
-    if (segments.length === 0) {
+  async deleteFolder(path: string, options: TRunOptions = {}): Promise<boolean> {
+    const folderPath = normalizePath(path);
+    if (folderPath === "") {
       throw new TypeError("Refusing to delete the model root; use clear() instead");
     }
 
+    const segments = folderPath.split("/");
     const name = segments[segments.length - 1];
     const parentPath = segments.slice(0, -1).join("/");
+    const label = ancestorLockNames(folderPath).at(-1)!;
 
-    try {
-      const parent = await this.resolveDirectory(parentPath, { create: false });
-      await parent.removeEntry(name, { recursive: true });
-    } catch (error) {
-      if (isNotFound(error)) return false;
-      throw error;
-    }
-    return true;
+    return this.tracker.run(
+      label,
+      "deleteFolder",
+      (signal, markRunning) =>
+        withHierarchicalLock(
+          async (lockSignal) => {
+            markRunning();
+            lockSignal.throwIfAborted();
+
+            try {
+              const parent = await this.resolveDirectory(parentPath, { create: false });
+              lockSignal.throwIfAborted();
+              await parent.removeEntry(name, { recursive: true });
+            } catch (error) {
+              if (isNotFound(error)) return false;
+              throw error;
+            }
+            return true;
+          },
+          { folder: folderPath, mode: "exclusive", signal },
+        ),
+      options,
+    );
   }
 
-  async deleteFileUnlocked(name: string, folder: string = this.directoryName): Promise<boolean> {
+  private async deleteFileUnlocked(
+    name: string,
+    folder: string = this.directoryName,
+  ): Promise<boolean> {
     try {
       const directory = await this.resolveDirectory(folder, { create: false });
       await directory.removeEntry(this.validateName(name));
@@ -359,18 +414,32 @@ class OpfsStorage {
     return true;
   }
 
-  async deleteFile(name: string, folder: string = this.directoryName) {
-    if (this.protectedFiles.has(fileLockName(folder, name))) {
-      throw new Error(`File is protected: ${name}`);
-    }
-    return withFileLock(async () => this.deleteFileUnlocked(name, folder), {
-      folder,
-      fileName: name,
-    });
+  async deleteFile(name: string, folder: string = this.directoryName, options: TRunOptions = {}) {
+    const folderPath = normalizePath(folder);
+    assertFileName(name);
+
+    return this.tracker.run(
+      fileLockName(folderPath, name),
+      "deleteFile",
+      (signal, markRunning) =>
+        withFileLock(
+          async () => {
+            markRunning();
+            signal.throwIfAborted();
+            return this.deleteFileUnlocked(name, folderPath);
+          },
+          { folder: folderPath, fileName: name, mode: "exclusive", signal },
+        ),
+      options,
+    );
   }
 
-  subscribeActions(listener: TTrackerListener) {
-    return this.tracker.subscribe(listener);
+  subscribeActions(listener: TTrackerListener, filter?: TActionFilter) {
+    return this.tracker.subscribe(listener, filter);
+  }
+
+  cancelAction(id: string): boolean {
+    return this.tracker.cancelAction(id);
   }
 }
 

@@ -11,14 +11,9 @@ export function isOpfsSupported() {
   return typeof navigator !== "undefined" && typeof navigator.storage?.getDirectory === "function";
 }
 
-export function combineUnsubscribers(...fns: Array<() => void>): () => void {
-  return () => fns.forEach((fn) => fn());
-}
-
 /**
  * Converts a path into a canonical form so that equivalent paths
  * produce the same string. Used to build lock keys.
- *
  * "a//b/"   -> "a/b"
  * "/a/./b"  -> "a/b"
  * "a/../b"  -> throws
@@ -113,7 +108,7 @@ type TWithHierarchicalLockInfo = {
 };
 
 export async function withHierarchicalLock<T>(
-  task: () => Promise<T>,
+  task: (signal: AbortSignal) => Promise<T>,
   info: TWithHierarchicalLockInfo,
 ): Promise<T> {
   const { folder, fileName, mode, signal } = info;
@@ -128,10 +123,12 @@ export async function withHierarchicalLock<T>(
   if (fileName) {
     steps.push({ lockName: fileLockName(folder, fileName), mode });
   }
+  // Used when the caller passes no signal, so task always receives a real AbortSignal.
+  const taskSignal = signal ?? new AbortController().signal;
   // Take each lock in order. Each callback returns the next request,
   // so the outer lock is held until the inner work finishes.
   const runStep = (index: number): Promise<T> => {
-    if (index === steps.length) return task();
+    if (index === steps.length) return task(taskSignal);
     const step = steps[index];
     return navigator.locks.request(step.lockName, { mode: step.mode, signal }, () =>
       runStep(index + 1),
