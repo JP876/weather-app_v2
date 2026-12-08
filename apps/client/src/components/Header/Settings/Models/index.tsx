@@ -21,25 +21,8 @@ import { clearFolderAtom, deleteFileAtom } from "../../../../atoms/opfs/delete";
 import { cancelDownloadAtom, startDownloadAtom } from "../../../../atoms/opfs/download";
 import { isBusy } from "../../../../atoms/opfs/utils";
 import { fileLockName } from "../../../../utils/OpfsStorage/utils";
-
-type TModelOption = {
-  name: string;
-  url: string;
-  size: string;
-};
-
-const modelsOptions: TModelOption[] = [
-  {
-    name: "gemma-4-E4B-it-web.litertlm",
-    url: "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-web.litertlm",
-    size: "2.97 GB",
-  },
-  {
-    name: "gemma-4-E2B-it-web.litertlm",
-    url: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm",
-    size: "2.01 GB",
-  },
-];
+import { MODEL_OPTIONS } from "../../../../consts";
+import type { TModelOption } from "../../../../types";
 
 const ModelListItem = ({ name, url }: TModelOption) => {
   const modelStateAtom = useMemo(() => {
@@ -140,7 +123,7 @@ const ModelsManager = () => {
       </Stack>
 
       <List dense>
-        {modelsOptions.map((model) => (
+        {MODEL_OPTIONS.map((model) => (
           <ModelListItem key={model.name} {...model} />
         ))}
       </List>

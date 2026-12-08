@@ -4,14 +4,20 @@ class LiteRtConversation {
   private closed = false;
   private conversation: Conversation | null = null;
   private onClose: (self: LiteRtConversation) => void;
+  private _id: string;
 
-  constructor(conversation: Conversation, onClose: (self: LiteRtConversation) => void) {
+  constructor(id: string, conversation: Conversation, onClose: (self: LiteRtConversation) => void) {
     this.conversation = conversation;
     this.onClose = onClose;
+    this._id = id;
   }
 
   get isClosed(): boolean {
     return this.closed;
+  }
+
+  get id() {
+    return this._id;
   }
 
   /**

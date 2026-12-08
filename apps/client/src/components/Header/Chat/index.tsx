@@ -1,4 +1,4 @@
-import { useAtomValue } from "jotai";
+import CloseIcon from "@mui/icons-material/Close";
 import {
   DialogContent,
   DialogTitle,
@@ -7,13 +7,14 @@ import {
   Stack,
   type SlideProps,
 } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import { useAtomValue } from "jotai";
 import { forwardRef } from "react";
 
 import { modalAtom } from "../../../atoms";
-import { GlassDialog } from "../../ui/styledComps";
 import useModal from "../../../hooks/useModal";
+import { GlassDialog } from "../../ui/styledComps";
 import ChatContainer from "./ChatContainer";
+import ChatProvider from "./ChatProvider";
 
 const SlideTransition = forwardRef((props: SlideProps, ref) => {
   return <Slide direction="down" ref={ref} {...props} />;
@@ -29,7 +30,7 @@ const ChatDialog = ({ children }: TChatMainProps) => {
     <GlassDialog
       open={open}
       onClose={() => closeModal("chat")}
-      minWidth="36rem"
+      minWidth="48rem"
       slots={{ transition: SlideTransition }}
     >
       <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -48,7 +49,9 @@ const ChatDialog = ({ children }: TChatMainProps) => {
 const ChatMain = () => {
   return (
     <ChatDialog>
-      <ChatContainer />
+      <ChatProvider>
+        <ChatContainer />
+      </ChatProvider>
     </ChatDialog>
   );
 };

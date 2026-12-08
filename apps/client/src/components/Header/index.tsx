@@ -1,5 +1,5 @@
-import SettingsIcon from "@mui/icons-material/Settings";
 import ChatIcon from "@mui/icons-material/Chat";
+import SettingsIcon from "@mui/icons-material/Settings";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
@@ -9,10 +9,11 @@ import { styled, useColorScheme } from "@mui/material/styles";
 import { lazy, Suspense } from "react";
 import { useLocation } from "wouter";
 
+import { useAtomValue } from "jotai";
+import { fileExistsAtom } from "../../atoms/opfs";
 import useModal from "../../hooks/useModal";
 import Clock from "../ui/Clock";
 import { GlassContainer } from "../ui/styledComps";
-import AiTest from "./AiTest";
 import ThemeMode from "./ThemeMode";
 
 const SettingsMain = lazy(() => import("./Settings"));
@@ -59,20 +60,27 @@ const HeaderContainer = styled(GlassContainer)(({ theme }) => ({
 
 const HeaderMain = () => {
   const { openModal } = useModal();
+  const fileExists = useAtomValue(fileExistsAtom);
+
+  const exists = Object.values(fileExists).some(Boolean);
 
   return (
     <HeaderContainer component="header" onlyBottomShadow>
       <HeaderLogo />
 
-      <AiTest />
-
       <Stack direction="row" alignItems="center" gap={2}>
         <Clock />
         <ThemeMode />
-        <Tooltip arrow disableInteractive title="Chat">
-          <IconButton size="small" onClick={() => openModal("chat")}>
-            <ChatIcon />
-          </IconButton>
+        <Tooltip
+          arrow
+          disableInteractive
+          title={exists ? "Chat" : "Download model/s inside Settings"}
+        >
+          <span>
+            <IconButton disabled={!exists} size="small" onClick={() => openModal("chat")}>
+              <ChatIcon />
+            </IconButton>
+          </span>
         </Tooltip>
         <Tooltip arrow disableInteractive title="Settings">
           <IconButton size="small" onClick={() => openModal("settings")}>

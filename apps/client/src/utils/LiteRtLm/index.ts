@@ -19,7 +19,7 @@ const defaultEngineFactory = (settings: EngineSettings) => Engine.create(setting
 class LiteRtLM {
   private engine: Engine | null = null;
   private engineFactory: TEngineFactory;
-  private conversations = new Set<LiteRtConversation>();
+  private conversations = new Map<string, LiteRtConversation>();
   private _state: TLiteRtState = "idle";
   private pendingCreate?: Promise<void>;
   private listeners = new Map<keyof TLiteRtEvents, Set<(p: unknown) => void>>();
@@ -34,6 +34,16 @@ class LiteRtLM {
 
   get isReady(): boolean {
     return this._state === "ready";
+  }
+
+  /** All open conversations, in creation order. */
+  get openConversations(): readonly LiteRtConversation[] {
+    return [...this.conversations.values()];
+  }
+
+  /** Returns an open conversation by id, or undefined if it was closed or never existed. */
+  getConversation(id: string): LiteRtConversation | undefined {
+    return this.conversations.get(id);
   }
 
   // ---- Events ----
@@ -110,7 +120,7 @@ class LiteRtLM {
     if (this._state === "disposed" || !this.engine) return;
     // Flag first so an in-flight createInternal releases its engine instead of marking ready.
     this.setState("disposed");
-    for (const conversation of [...this.conversations]) {
+    for (const [, conversation] of [...this.conversations.entries()]) {
       await conversation.delete();
     }
 
@@ -147,12 +157,14 @@ class LiteRtLM {
     }
 
     const inner: Conversation = await this.engine.createConversation(config);
-    const conversation = new LiteRtConversation(inner, (c) => {
-      this.conversations.delete(c);
+    const id = crypto.randomUUID();
+
+    const conversation = new LiteRtConversation(id, inner, (c) => {
+      this.conversations.delete(c.id);
       this.emit("conversationClosed", c);
     });
 
-    this.conversations.add(conversation);
+    this.conversations.set(id, conversation);
     this.emit("conversationStarted", conversation);
 
     return conversation;
