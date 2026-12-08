@@ -6,7 +6,7 @@ import type { DexieError } from "dexie";
 import { db } from "../../../../utils/db";
 import CitiesList from "./CitiesList";
 import { citiesByCountry } from "../../../../atoms";
-import type { FetchInfoType } from "../../../../atoms/types";
+import type { TFetchInfo } from "../../../../atoms/types";
 import CitySearch from "./CitySearch";
 import { withCatch } from "@weather-sphere/utils";
 import type { TCity } from "@weather-sphere/types";
@@ -14,7 +14,7 @@ import type { TCity } from "@weather-sphere/types";
 const CitiesByCountry = ({ country }: { country?: string }) => {
   const setCitiesByCountry = useSetAtom(citiesByCountry);
 
-  const [fetchCitiesInfo, setFetchCitiesInfo] = useState<FetchInfoType<TCity[]>>({
+  const [fetchCitiesInfo, setFetchCitiesInfo] = useState<TFetchInfo<TCity[]>>({
     data: null,
     isLoading: false,
     error: false,

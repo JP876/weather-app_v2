@@ -1,6 +1,6 @@
-import type { GeneralSettingsType } from "../../../../atoms/types";
+import type { TGeneralSettings } from "../../../../atoms/types";
 
 export type SingleSettingProps<T> = {
-    value: T;
-    updateSettings: (value: Partial<GeneralSettingsType>) => void;
+  value: T;
+  updateSettings: (value: Partial<TGeneralSettings>) => void;
 };

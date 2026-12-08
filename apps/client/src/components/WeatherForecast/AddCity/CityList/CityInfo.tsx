@@ -10,7 +10,7 @@ import { useAtomValue } from "jotai";
 import ClampedTextContainer from "../../../ui/ClampedTextContainer";
 import Clock from "../../../ui/Clock";
 import { userSettingsAtom } from "../../../../atoms";
-import type { CityItemType } from "../../../../atoms/types";
+import type { TCityItem } from "../../../../atoms/types";
 import type { TCity } from "@weather-sphere/types";
 
 type CityInfoProps = Pick<
@@ -35,8 +35,8 @@ const CityInfo = memo((props: CityInfoProps) => {
   const cityInfoSettings = useAtomValue(userSettingsAtom)?.cityItem;
 
   const getCityInfo = (
-    position: keyof CityItemType,
-    info: (typeof cityInfoSettings)[keyof CityItemType],
+    position: keyof TCityItem,
+    info: (typeof cityInfoSettings)[keyof TCityItem],
   ) => {
     const typographyProps: Pick<TypographyProps, "variant" | "sx"> = (() => {
       switch (position) {

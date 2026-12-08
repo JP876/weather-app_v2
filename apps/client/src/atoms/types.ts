@@ -16,7 +16,7 @@ export type FetchInfoError = {
   cause?: unknown;
 };
 
-export type FetchInfoType<T> =
+export type TFetchInfo<T> =
   | { data: T | null; isLoading: false; error: false }
   | { data: T | null; isLoading: false; error: FetchInfoError }
   | { data: T | null; isLoading: FetchInfoLoadingTypes; error: FetchInfoError | false };
@@ -24,7 +24,7 @@ export type FetchInfoType<T> =
 export type AlertPropsType = Pick<AlertProps, "severity" | "variant">;
 export type SnackbarPropsType = Pick<SnackbarProps, "autoHideDuration" | "open">;
 
-export type SnackbarAtomType = {
+export type TSnackbarAtom = {
   message: string;
 } & AlertPropsType &
   SnackbarPropsType;
@@ -36,7 +36,7 @@ export type UnitsType = "metric" | "imperial";
 export type CityDescriptionOptions =
   "city" | "cityiso2" | "countryiso2" | "country" | "coordinates" | "localtime" | "hide";
 
-export type CityItemType = {
+export type TCityItem = {
   flag: "show" | "hide";
   isCapital: "show" | "hide";
   topLeft: CityDescriptionOptions;
@@ -45,15 +45,15 @@ export type CityItemType = {
   bottomRight: CityDescriptionOptions;
 };
 
-export type GeneralSettingsType = {
+export type TGeneralSettings = {
   units: UnitsType;
   dateFormat: string;
   leftClick: MouseClickActionType;
   middleClick: MouseClickActionType;
-  cityItem: CityItemType;
+  cityItem: TCityItem;
 };
 
-export type UserSettingsType = GeneralSettingsType & {
+export type TUserSettings = TGeneralSettings & {
   daily?: {
     list: boolean;
     graph: boolean;
@@ -63,3 +63,5 @@ export type UserSettingsType = GeneralSettingsType & {
     graph: boolean;
   };
 };
+
+export type TModalNames = "settings" | "attributions" | "chat";

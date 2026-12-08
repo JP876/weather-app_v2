@@ -11,8 +11,8 @@ import { generalSettingAtom } from "../../../../atoms";
 import SelectMain, { type SelectItemType } from "../../../ui/SelectMain";
 import Clock from "../../../ui/Clock";
 import type {
-  CityItemType,
-  GeneralSettingsType,
+  TCityItem,
+  TGeneralSettings,
   MouseClickActionType,
   UnitsType,
 } from "../../../../atoms/types";
@@ -88,7 +88,7 @@ const GenearlAppSettings = memo(
 type AddCityTabSettingsProps = {
   leftClick: string;
   middleClick: string;
-  cityItem: CityItemType;
+  cityItem: TCityItem;
   updateSettings: (e: SelectChangeEvent) => void;
 };
 
@@ -129,7 +129,7 @@ const GeneralSettingsMain = () => {
   const updateSettings = useCallback(
     (event: SelectChangeEvent) => {
       const value = event.target.value as string;
-      const name = event.target.name as keyof GeneralSettingsType;
+      const name = event.target.name as keyof TGeneralSettings;
 
       setSettings((prevValue) => {
         return { ...prevValue, [name]: value };

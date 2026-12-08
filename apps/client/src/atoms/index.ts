@@ -4,7 +4,14 @@ import type { Vector3 } from "three";
 import Fuse from "fuse.js";
 
 import type { TWeatherData, TCity } from "@weather-sphere/types";
-import * as Types from "./types";
+import type {
+  TCityItem,
+  TFetchInfo,
+  TGeneralSettings,
+  TModalNames,
+  TSnackbarAtom,
+  TUserSettings,
+} from "./types";
 
 const initialFetchInfo: { data: null; isLoading: false; error: false } = {
   data: null,
@@ -12,8 +19,8 @@ const initialFetchInfo: { data: null; isLoading: false; error: false } = {
   error: false,
 };
 
-export const citiesFetchInfoAtom = atom<Types.FetchInfoType<TCity[]>>(initialFetchInfo);
-export const weatherFetchInfoAtom = atom<Types.FetchInfoType<TWeatherData>>(initialFetchInfo);
+export const citiesFetchInfoAtom = atom<TFetchInfo<TCity[]>>(initialFetchInfo);
+export const weatherFetchInfoAtom = atom<TFetchInfo<TWeatherData>>(initialFetchInfo);
 
 export const lastTimeUpdatedAtom = atom((get) => {
   const data = get(weatherFetchInfoAtom).data;
@@ -93,9 +100,9 @@ export const removeFavouriteCityAtom = atom(null, (get, set, value: string) => {
   set(favouriteCitiesAtom, final);
 });
 
-export const snackbarAtom = atom<Types.SnackbarAtomType>({ open: false, message: "" });
+export const snackbarAtom = atom<TSnackbarAtom>({ open: false, message: "" });
 
-export const initialCityDescription: Types.CityItemType = {
+export const initialCityDescription: TCityItem = {
   flag: "show",
   isCapital: "show",
   topLeft: "city",
@@ -104,7 +111,7 @@ export const initialCityDescription: Types.CityItemType = {
   bottomRight: "localtime",
 };
 
-const generalSettings: Types.GeneralSettingsType = {
+const generalSettings: TGeneralSettings = {
   units: "metric",
   dateFormat: "HH:mm:ss dd/MMM/yyyy",
   leftClick: "add",
@@ -112,7 +119,7 @@ const generalSettings: Types.GeneralSettingsType = {
   cityItem: initialCityDescription,
 };
 
-export const userSettingsAtom = atomWithStorage<Types.UserSettingsType>("settings", {
+export const userSettingsAtom = atomWithStorage<TUserSettings>("settings", {
   daily: { list: true, graph: true },
   hourly: { cards: true, graph: true },
   ...generalSettings,
@@ -121,6 +128,27 @@ export const userSettingsAtom = atomWithStorage<Types.UserSettingsType>("setting
 export const selectedCityAtom = atom<(TCity & { position: Vector3 }) | null>(null);
 export const citiesByCountry = atom<TCity[] | null>(null);
 
-export const openSettingsAtom = atom(false);
+type TModalValue = { open: boolean; details?: Record<string, any> };
+const INITIAL_MODAL: Record<TModalNames, TModalValue> = {
+  settings: { open: false },
+  attributions: { open: false },
+  chat: { open: false },
+};
+
+export const modalAtom = atom<Record<TModalNames, TModalValue>>(INITIAL_MODAL);
+
+export const openModalAtom = atom(
+  null,
+  (get, set, value: { name: string } & Pick<TModalValue, "details">) => {
+    const prevData = get(modalAtom);
+    set(modalAtom, { ...(prevData || {}), [value.name]: { open: true, ...value.details } });
+  },
+);
+
+export const closeModalAtom = atom(null, (get, set, value: { name: string }) => {
+  let prevData = get(modalAtom);
+  set(modalAtom, { ...prevData, [value.name]: { open: false } });
+});
+
 export const openConfirmSettingsAtom = atom(false);
-export const generalSettingAtom = atom<Types.GeneralSettingsType>(generalSettings);
+export const generalSettingAtom = atom<TGeneralSettings>(generalSettings);

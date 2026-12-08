@@ -6,7 +6,7 @@ import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import LocationCityIcon from "@mui/icons-material/LocationCity";
 import type { DexieError } from "dexie";
 
-import type { CityDescriptionOptions, CityItemType } from "../../../../../atoms/types";
+import type { CityDescriptionOptions, TCityItem } from "../../../../../atoms/types";
 import { db } from "../../../../../utils/db";
 import ClampedTextContainer from "../../../../ui/ClampedTextContainer";
 import Clock from "../../../../ui/Clock";
@@ -26,7 +26,7 @@ const CityContainer = styled(Stack)(({ theme }) => ({
   },
 }));
 
-const PreviewCity = ({ value }: { value: CityItemType }) => {
+const PreviewCity = ({ value }: { value: TCityItem }) => {
   const justMounted = useRef(true);
   const [randomCity, setRandomCity] = useState<TCity | null>(null);
 

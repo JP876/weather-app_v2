@@ -2,13 +2,13 @@ import { useCallback, useMemo } from "react";
 import { useSetAtom } from "jotai";
 
 import { snackbarAtom } from "../atoms";
-import type { SnackbarAtomType } from "../atoms/types";
+import type { TSnackbarAtom } from "../atoms/types";
 
 const useSnackbar = () => {
   const setSnackbarInfo = useSetAtom(snackbarAtom);
 
   const openSnackbar = useCallback(
-    (info: Omit<SnackbarAtomType, "open">) => {
+    (info: Omit<TSnackbarAtom, "open">) => {
       setSnackbarInfo((prevState) => ({ ...prevState, ...info, open: true }));
     },
     [setSnackbarInfo],

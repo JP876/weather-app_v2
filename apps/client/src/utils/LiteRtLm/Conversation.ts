@@ -1,6 +1,4 @@
-import type { Conversation, Message } from "@litert-lm/core";
-
-import { textOf } from "./utils";
+import type { Conversation, Message, MessageLike } from "@litert-lm/core";
 
 class LiteRtConversation {
   private closed = false;
@@ -20,11 +18,11 @@ class LiteRtConversation {
    * Streams text for one turn. Aborting the signal cancels generation.
    * After an abort, this conversation cannot send again: close it and start a new one.
    */
-  async *sendMessage(prompt: string, signal?: AbortSignal): AsyncGenerator<string> {
+  async *sendMessageStreaming(message: MessageLike, signal?: AbortSignal): AsyncGenerator<Message> {
     if (this.closed) throw new Error("Conversation is closed");
     signal?.throwIfAborted();
 
-    const reader = this.conversation!.sendMessageStreaming(prompt).getReader();
+    const reader = this.conversation!.sendMessageStreaming(message).getReader();
     // reader.cancel() propagates to Conversation.cancel(), which stops the native task.
     const onAbort = () => void reader.cancel();
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -37,10 +35,8 @@ class LiteRtConversation {
           finished = true;
           break;
         }
-        for (const text of textOf(value)) {
-          signal?.throwIfAborted(); // checked before every yield
-          yield text;
-        }
+        signal?.throwIfAborted(); // checked before every yield
+        yield value;
       }
       // After an abort, read() returns done, so check again to surface the abort.
       signal?.throwIfAborted();
@@ -48,6 +44,23 @@ class LiteRtConversation {
       signal?.removeEventListener("abort", onAbort);
       // Breaking out of the consumer loop early must also stop generation.
       if (!finished) await reader.cancel().catch(() => {});
+    }
+  }
+
+  async sendMessage(message: MessageLike, signal?: AbortSignal): Promise<Message> {
+    if (this.closed) throw new Error("Conversation is closed");
+    signal?.throwIfAborted();
+
+    // Non-streaming calls have no reader to cancel, so abort via the SDK's cancel().
+    const onAbort = () => this.conversation!.cancel();
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    try {
+      const response = await this.conversation!.sendMessage(message);
+      signal?.throwIfAborted();
+      return response;
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
     }
   }
 

@@ -1,21 +1,21 @@
-import { forwardRef, useEffect } from "react";
+import CloseIcon from "@mui/icons-material/Close";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import Slide, { type SlideProps } from "@mui/material/Slide";
 import Stack from "@mui/material/Stack";
-import CloseIcon from "@mui/icons-material/Close";
 import { useAtomValue, useSetAtom } from "jotai";
+import { forwardRef, useEffect } from "react";
 
-import { GlassDialog } from "../../ui/styledComps";
 import {
   generalSettingAtom,
   initialCityDescription,
-  openSettingsAtom,
+  modalAtom,
   userSettingsAtom,
 } from "../../../atoms";
-import ConfirmDialog from "./ConfirmDialog";
 import useCloseSettings from "../../../hooks/useCloseSettings";
+import { GlassDialog } from "../../ui/styledComps";
+import ConfirmDialog from "./ConfirmDialog";
 import GeneralSettingsMain from "./GeneralSettings";
 
 type SettingsProps = {
@@ -27,7 +27,7 @@ const SlideTransition = forwardRef((props: SlideProps, ref) => {
 });
 
 const SettingsDialog = ({ children }: SettingsProps) => {
-  const open = useAtomValue(openSettingsAtom);
+  const { open } = useAtomValue(modalAtom)?.["settings"] || {};
 
   const userSettings = useAtomValue(userSettingsAtom);
   const setGeneralSettings = useSetAtom(generalSettingAtom);

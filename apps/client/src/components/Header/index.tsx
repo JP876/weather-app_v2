@@ -1,20 +1,22 @@
 import SettingsIcon from "@mui/icons-material/Settings";
+import ChatIcon from "@mui/icons-material/Chat";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { styled, useColorScheme } from "@mui/material/styles";
-import { useSetAtom } from "jotai";
 import { lazy, Suspense } from "react";
 import { useLocation } from "wouter";
 
-import { openSettingsAtom } from "../../atoms";
+import useModal from "../../hooks/useModal";
 import Clock from "../ui/Clock";
 import { GlassContainer } from "../ui/styledComps";
+import AiTest from "./AiTest";
 import ThemeMode from "./ThemeMode";
 
 const SettingsMain = lazy(() => import("./Settings"));
+const ChatMain = lazy(() => import("./Chat"));
 
 const HeaderLogo = () => {
   const [, navigate] = useLocation();
@@ -56,17 +58,24 @@ const HeaderContainer = styled(GlassContainer)(({ theme }) => ({
 }));
 
 const HeaderMain = () => {
-  const setOpen = useSetAtom(openSettingsAtom);
+  const { openModal } = useModal();
 
   return (
     <HeaderContainer component="header" onlyBottomShadow>
       <HeaderLogo />
 
+      <AiTest />
+
       <Stack direction="row" alignItems="center" gap={2}>
         <Clock />
         <ThemeMode />
+        <Tooltip arrow disableInteractive title="Chat">
+          <IconButton size="small" onClick={() => openModal("chat")}>
+            <ChatIcon />
+          </IconButton>
+        </Tooltip>
         <Tooltip arrow disableInteractive title="Settings">
-          <IconButton size="small" onClick={() => setOpen(true)}>
+          <IconButton size="small" onClick={() => openModal("settings")}>
             <SettingsIcon />
           </IconButton>
         </Tooltip>
@@ -74,6 +83,9 @@ const HeaderMain = () => {
 
       <Suspense fallback={null}>
         <SettingsMain />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ChatMain />
       </Suspense>
     </HeaderContainer>
   );

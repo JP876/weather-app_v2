@@ -1,40 +1,39 @@
-import { Button } from "@mui/material";
 import SaveIcon from "@mui/icons-material/Save";
-import { useSetAtom } from "jotai";
+import { Button } from "@mui/material";
 
-import { openSettingsAtom } from "../../../../atoms";
-import useSnackbar from "../../../../hooks/useSnackbar";
 import useDelay from "../../../../hooks/useDelay";
+import useModal from "../../../../hooks/useModal";
 import useSaveSettings from "../../../../hooks/useSaveSettings";
+import useSnackbar from "../../../../hooks/useSnackbar";
 
 const SaveButton = () => {
-    const { loading, start } = useDelay();
+  const { loading, start } = useDelay();
 
-    const setOpen = useSetAtom(openSettingsAtom);
+  const { closeModal } = useModal();
 
-    const { openSnackbar } = useSnackbar();
-    const [saveSettings] = useSaveSettings();
+  const { openSnackbar } = useSnackbar();
+  const [saveSettings] = useSaveSettings();
 
-    const handleSaveSettings = async () => {
-        await start();
-        saveSettings();
-        setTimeout(() => {
-            openSnackbar({ message: "Done! Your settings are updated" });
-            setOpen(false);
-        }, 100);
-    };
+  const handleSaveSettings = async () => {
+    await start();
+    saveSettings();
+    setTimeout(() => {
+      openSnackbar({ message: "Done! Your settings are updated" });
+      closeModal("settings");
+    }, 100);
+  };
 
-    return (
-        <Button
-            variant="contained"
-            size="small"
-            startIcon={<SaveIcon />}
-            onClick={handleSaveSettings}
-            loading={loading}
-        >
-            Save
-        </Button>
-    );
+  return (
+    <Button
+      variant="contained"
+      size="small"
+      startIcon={<SaveIcon />}
+      onClick={handleSaveSettings}
+      loading={loading}
+    >
+      Save
+    </Button>
+  );
 };
 
 export default SaveButton;
