@@ -7,14 +7,26 @@ import {
 
 import LiteRtConversation from "./Conversation";
 import type {
+  TConversationEventEnvelope,
+  TConversationEvents,
   TCreateEngineOptions,
   TEngineFactory,
   TLiteRtEvents,
   TLiteRtListener,
   TLiteRtState,
 } from "./types";
+import EventEmitter from "../EventEmitter";
 
 const defaultEngineFactory = (settings: EngineSettings) => Engine.create(settings);
+
+const FORWARDED_EVENTS: ReadonlyArray<keyof TConversationEvents> = [
+  "messageStart",
+  "token",
+  "messageEnd",
+  "messageCancelled",
+  "messageError",
+  "closed",
+];
 
 class LiteRtLM {
   private engine: Engine | null = null;
@@ -22,7 +34,7 @@ class LiteRtLM {
   private conversations = new Map<string, LiteRtConversation>();
   private _state: TLiteRtState = "idle";
   private pendingCreate?: Promise<void>;
-  private listeners = new Map<keyof TLiteRtEvents, Set<(p: unknown) => void>>();
+  private events = new EventEmitter<TLiteRtEvents>({ name: "LiteRtLM" });
 
   constructor(engineFactory?: TEngineFactory) {
     this.engineFactory = engineFactory || defaultEngineFactory;
@@ -49,46 +61,42 @@ class LiteRtLM {
   // ---- Events ----
   /** Returns an unsubscribe function. */
   subscribe<K extends keyof TLiteRtEvents>(event: K, listener: TLiteRtListener<K>): () => void {
-    let set = this.listeners.get(event);
-    if (!set) {
-      set = new Set();
-      this.listeners.set(event, set);
-    }
-    const fn = listener as (p: unknown) => void;
-    set.add(fn);
-    return () => {
-      set!.delete(fn);
-    };
-  }
-
-  private emit<K extends keyof TLiteRtEvents>(event: K, payload: TLiteRtEvents[K]): void {
-    // Copy first so listeners can unsubscribe during notification.
-    for (const listener of [...(this.listeners.get(event) ?? [])]) {
-      try {
-        listener(payload);
-      } catch (err) {
-        // A faulty listener must not break the engine lifecycle.
-        console.error(`[LiteRtLM] listener for "${event}" threw`, err);
-      }
-    }
+    return this.events.subscribe(event, listener);
   }
 
   private setState(next: TLiteRtState): void {
     if (this._state === next) return;
     this._state = next;
-    this.emit("stateChange", next);
+    this.events.emit("stateChange", next);
   }
 
   private assertNotDisposed(): void {
     if (this._state === "disposed") throw new Error("LiteRtLM has been disposed");
   }
 
+  /** Re-emits one conversation event on the engine-level channel, tagged with its conversation id. */
+  private forwardConversationEvent<K extends keyof TConversationEvents>(
+    conversation: LiteRtConversation,
+    event: K,
+  ): void {
+    conversation.subscribe(event, (payload) => {
+      // The cast is needed because TS can't correlate K with the matching union member.
+      const envelope = {
+        conversationId: conversation.id,
+        event,
+        payload,
+      } as TConversationEventEnvelope;
+      this.events.emit("conversationEvent", envelope);
+    });
+  }
+
+  // ---- Lifecycle ----
   private async createInternal(
     engineSettings: EngineSettings,
     options: TCreateEngineOptions = {},
   ): Promise<void> {
     this.setState("loading");
-    this.emit("loading", { stage: "creating-engine" });
+    this.events.emit("loading", { stage: "creating-engine" });
 
     try {
       options.signal?.throwIfAborted();
@@ -101,36 +109,14 @@ class LiteRtLM {
       }
 
       this.engine = engine;
-      this.emit("loading", { stage: "ready-check" });
+      this.events.emit("loading", { stage: "ready-check" });
       this.setState("ready");
-      this.emit("ready", undefined);
+      this.events.emit("ready", undefined);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       if (this._state !== "disposed") this.setState("error");
-      this.emit("error", error);
+      this.events.emit("error", error);
       throw error;
-    }
-  }
-
-  /**
-   * Closes open conversations, closes the engine, and emits 'disposed'.
-   * The instance cannot be reused; create a new LiteRtLM instead.
-   */
-  async delete(): Promise<void> {
-    if (this._state === "disposed" || !this.engine) return;
-    // Flag first so an in-flight createInternal releases its engine instead of marking ready.
-    this.setState("disposed");
-    for (const [, conversation] of [...this.conversations.entries()]) {
-      await conversation.delete();
-    }
-
-    const engine = this.engine;
-    this.engine = null;
-
-    try {
-      await engine.delete();
-    } finally {
-      this.emit("disposed", undefined);
     }
   }
 
@@ -149,6 +135,32 @@ class LiteRtLM {
     return this.pendingCreate;
   }
 
+  /**
+   * Closes open conversations, closes the engine, and emits 'disposed'.
+   * Safe to call while loading: the in-flight create releases its engine when it finishes.
+   * The instance cannot be reused; create a new LiteRtLM instead.
+   */
+  async delete(): Promise<void> {
+    if (this._state === "disposed") return;
+    // Flag first so an in-flight createInternal releases its engine instead of marking ready.
+    this.setState("disposed");
+
+    for (const conversation of [...this.conversations.values()]) {
+      await conversation.delete();
+    }
+
+    const engine = this.engine;
+    this.engine = null;
+
+    try {
+      await engine?.delete();
+    } finally {
+      this.events.emit("disposed", undefined);
+      this.events.clear();
+    }
+  }
+
+  // ---- Conversations ----
   /** Opens a conversation. Requires a ready engine. */
   async startConversation(config: ConversationConfig = {}): Promise<LiteRtConversation> {
     this.assertNotDisposed();
@@ -161,11 +173,16 @@ class LiteRtLM {
 
     const conversation = new LiteRtConversation(id, inner, (c) => {
       this.conversations.delete(c.id);
-      this.emit("conversationClosed", c);
+      this.events.emit("conversationClosed", c);
     });
 
+    // The conversation's own emitter is cleared on delete(), so these forwarders are released with it.
+    for (const event of FORWARDED_EVENTS) {
+      this.forwardConversationEvent(conversation, event);
+    }
+
     this.conversations.set(id, conversation);
-    this.emit("conversationStarted", conversation);
+    this.events.emit("conversationStarted", conversation);
 
     return conversation;
   }
