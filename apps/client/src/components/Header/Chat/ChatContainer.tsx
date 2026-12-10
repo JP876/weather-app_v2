@@ -25,8 +25,12 @@ const ChatQuestionInput = () => {
   const [question, setQuestion] = useAtom(questionsAtom);
   const sendMessage = useSetAtom(sendMessageAtom);
 
-  const handleSendMessage = () => {
-    sendMessage({ containerEl: document.getElementById("chat-list-container") });
+  const handleSendMessage = async () => {
+    const container = document.getElementById("chat-list-container");
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+    await sendMessage({ containerEl: container });
   };
 
   return (
@@ -130,7 +134,7 @@ const ChatIntro = () => {
   const handleSendMessage = (cityData: { city: string; country?: string }) => {
     sendMessage({
       containerEl: document.getElementById("chat-list-container"),
-      question: "What is weather forecast for London, GB?",
+      question: `What is weather forecast for ${cityData.city}${cityData.country ? `, ${cityData.country}` : ""}?`,
       cityData: cityData,
     });
   };

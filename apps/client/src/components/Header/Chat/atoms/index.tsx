@@ -5,17 +5,34 @@ import { atom } from "jotai";
 import { citiesFuseAtom } from "../../../../atoms";
 import { activeConversationAtom, liteRtLmAtom } from "../../../../atoms/litert";
 import { DEFAULT_SEND_MESSAGE_ERROR } from "../consts";
-import type { TChatMessage, TRoute } from "../types";
+import type { TChatMessage, TConversationResult, TRoute } from "../types";
 import {
   handleAnswer,
+  handleConversationResult,
   handleFetchCity,
   handleRouter,
   matchCity,
+  SendMessageError,
   toolResultPromptWithSummary,
 } from "../utils";
 
 export const questionsAtom = atom("");
 export const historyAtom = atom<TChatMessage[]>([]);
+
+export const updateHistoryMessageByIdAtom = atom(
+  null,
+  (get, set, id: string, value: Partial<Omit<TChatMessage, "role" | "id">>) => {
+    const previous = get(historyAtom);
+    if (!previous.some((m) => m.id === id)) {
+      console.warn(`Message with id ${id} not found`);
+      return;
+    }
+    set(
+      historyAtom,
+      previous.map((m) => (m.id === id ? { ...m, ...value } : m)),
+    );
+  },
+);
 
 type TSendMessageAtomOptions = {
   containerEl?: HTMLElement | null;
@@ -25,21 +42,27 @@ type TSendMessageAtomOptions = {
 
 export const sendMessageAtom = atom(
   null,
-  async (get, set, value: TSendMessageAtomOptions = {}): Promise<boolean> => {
+  async (
+    get,
+    set,
+    value: TSendMessageAtomOptions = {},
+  ): Promise<[Error | SendMessageError, null] | [null, TConversationResult]> => {
     const { cityData, containerEl, question = get(questionsAtom) } = value;
 
     const conversation = get(activeConversationAtom);
     const liteRt = get(liteRtLmAtom);
     const fuse = get(citiesFuseAtom);
 
-    if (!liteRt) throw new Error("LiteRt-LM engine not found");
-    if (!conversation) throw new Error("Active conversation not found");
-    if (!fuse) throw new Error("Cities fuse not found");
+    if (!liteRt) return [new Error("LiteRt-LM engine not found"), null];
+    if (!conversation) return [new Error("Active conversation not found"), null];
+    if (!fuse) return [new Error("Cities fuse not found"), null];
+
+    const assistantId = crypto.randomUUID();
 
     set(historyAtom, (prev) => [
       ...prev.map((value) => (value.options ? { ...value, isOptionChecked: true } : value)),
       { id: crypto.randomUUID(), role: "user", content: question },
-      { id: crypto.randomUUID(), role: "assistant", content: "Thinking ..." },
+      { id: assistantId, role: "assistant", content: "Thinking ..." },
     ]);
     set(questionsAtom, "");
 
@@ -47,11 +70,7 @@ export const sendMessageAtom = atom(
       value: string,
       rest?: Omit<TChatMessage, "content" | "role" | "id">,
     ) => {
-      set(historyAtom, (prev) => {
-        return prev.map((item, index) =>
-          index === prev.length - 1 ? { ...item, content: value, ...rest } : item,
-        );
-      });
+      set(updateHistoryMessageByIdAtom, assistantId, { content: value, ...rest });
       if (containerEl) containerEl.scrollTop = containerEl.scrollHeight;
     };
 
@@ -61,53 +80,54 @@ export const sendMessageAtom = atom(
       const [routerError, routerResult] = await handleRouter(liteRt, question);
       if (routerError) {
         updateLastMessage(DEFAULT_SEND_MESSAGE_ERROR);
-        throw routerError;
+        return [routerError, null];
       }
-
       routerResponse = routerResult;
-      const { tool } = routerResponse;
-
-      if (tool === "none") {
-        const [error] = await withCatch(handleAnswer(conversation, question, updateLastMessage));
-        if (error) {
-          updateLastMessage(DEFAULT_SEND_MESSAGE_ERROR);
-          throw error;
-        }
-        return true;
-      }
     }
 
-    let cityReq = cityData?.city || routerResponse?.args.city;
-    let countryReq = cityData?.country || routerResponse?.args.country;
+    if (routerResponse?.tool === "none") {
+      const [error] = await withCatch(handleAnswer(conversation, question, updateLastMessage));
+      if (error) {
+        updateLastMessage(DEFAULT_SEND_MESSAGE_ERROR);
+        return [error, null];
+      }
+      return [null, await handleConversationResult("chat", conversation)];
+    }
+
+    const cityReq = cityData?.city || routerResponse?.args.city;
+    const countryReq = cityData?.country || routerResponse?.args.country;
 
     if (!cityReq) {
       updateLastMessage(DEFAULT_SEND_MESSAGE_ERROR);
-      throw new Error("Requested city not found");
+      return [new Error("Requested city not found"), null];
     }
 
     const [cityInfoError, cityInfo] = await matchCity(fuse, cityReq, countryReq);
 
     if (cityInfoError) {
       updateLastMessage(DEFAULT_SEND_MESSAGE_ERROR);
-      throw new Error(cityInfoError?.message || `City info not found for city: ${cityReq}`);
+      return [cityInfoError, null];
     }
 
     switch (cityInfo.kind) {
       case "exact": {
-        const { lat, lng } = cityInfo.city;
+        updateLastMessage("Fetching weather forecast ...");
+
+        const { lat, lng, country, city } = cityInfo.city;
         const [fetchError, forecastData] = await handleFetchCity(lat.toString(), lng.toString());
 
         if (fetchError) {
           updateLastMessage(DEFAULT_SEND_MESSAGE_ERROR);
-          throw new Error(fetchError.message || "Fetch error");
+          return [new Error(fetchError.message || "Fetch error"), null];
         }
 
-        const prompt = toolResultPromptWithSummary({
-          city: cityInfo.city.city,
-          country: cityInfo.city.country,
+        const prompt = toolResultPromptWithSummary(question, {
+          city,
+          country,
           data: forecastData.daily.map((d) => ({
             morningTemperature: `${d.temp.morn.toFixed(1)}\u00B0C`,
             nightTemperature: `${d.temp.night.toFixed(1)}\u00B0C`,
+            rain: `${Math.round(d.pop * 100)}%`,
             time: format(new Date(d.dt * 1000), "dd/MM/yy"),
           })),
         });
@@ -115,19 +135,25 @@ export const sendMessageAtom = atom(
         const [error] = await withCatch(handleAnswer(conversation, prompt, updateLastMessage));
         if (error) {
           updateLastMessage(DEFAULT_SEND_MESSAGE_ERROR);
-          throw error;
+          return [error, null];
         }
-        return true;
+        return [null, await handleConversationResult("weather", conversation)];
       }
       case "suggest": {
-        updateLastMessage("Which place did you mean?", {
+        updateLastMessage("Multiple cities match that name. Which one did you mean?", {
           options: cityInfo.options,
           isOptionChecked: false,
         });
-        return true;
+        return [null, await handleConversationResult("classify", conversation)];
+      }
+      case "unknown": {
+        updateLastMessage(
+          `I couldn't find that city, so the weather forecast isn't available right now. Please check the spelling or try searching again with the city name and, if helpful, the country.`,
+        );
+        return [null, await handleConversationResult("classify", conversation)];
       }
       default:
-        return true;
+        return [new Error("Unreachable"), null];
     }
   },
 );

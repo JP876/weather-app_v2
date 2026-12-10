@@ -1,4 +1,4 @@
-export const TOOL_INSTRUCTIONS = `You are a helpful assistant. You can call one tool: get_weather(city: string, days: integer 1 or 7).
+export const TOOL_INSTRUCTIONS = `You are a helpful assistant. You have option to call: get_weather(city: string, days: integer 1 or 7).
   If the user asks about weather or a forecast, reply with ONLY this JSON:
   {"tool":"get_forecast","args":{"city":"<city>","country":"<ISO 3166-1 alpha-2 or empty>","days":<1 or 7, default 1>}}
   Otherwise answer normally in plan text. Never invent weather data. Never mix JSON and text in the same reply.`;

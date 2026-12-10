@@ -8,7 +8,13 @@ import type LiteRtLM from "../../../utils/LiteRtLm";
 import type LiteRtConversation from "../../../utils/LiteRtLm/Conversation";
 import { textOf } from "../../../utils/LiteRtLm/utils";
 import { ROUTER_INSTRUCTIONS } from "./consts";
-import type { TCityMatch, TRoute, TSendMessageErrors } from "./types";
+import type {
+  TChatStage,
+  TCityMatch,
+  TConversationResult,
+  TRoute,
+  TSendMessageErrors,
+} from "./types";
 
 export function normalizeCityInfo(value: string): string {
   return value
@@ -43,12 +49,14 @@ export function parseRoute(raw: string): TRoute {
 }
 
 export const toolResultPromptWithSummary = (
+  question: string,
   outcome: unknown,
-) => `Tool result: ${JSON.stringify(outcome)}
-  The tool has already run. Answer the user's last question in plain text using only this data. Do not return JSON.
-  Give the forecast as a short list with one line per day, showing the date and temperatures.
-  Then end with a summary of exactly two sentences. The first sentence states the overall conditions for the period. The second sentence gives one practical tip, such as what to wear or whether to bring an umbrella.
-  If the tool result is an error, explain the problem briefly instead and skip the summary.`;
+) => `User question: ${question}
+  Tool result: ${JSON.stringify(outcome)}
+  The tool has already run. Answer the user's question in plain text using only this data. Do not return JSON.
+  Give the forecast as a short list with one line per day, showing the date, the morning and night temperatures, and the rain percentage.
+  Then end with a summary of exactly two sentences. The first sentence states the overall conditions for the period.
+  The second sentence gives one practical tip, such as what to wear or whether to bring an umbrella.`;
 
 export class SendMessageError extends Error {
   private _reason: string;
@@ -135,6 +143,7 @@ export const handleRouter = async (
     router.sendMessage({ role: "user", content: question }, signal),
   );
   if (responseError) {
+    if (signal?.aborted) await withCatch(router.delete());
     return [
       new SendMessageError(
         responseError.message,
@@ -163,6 +172,34 @@ export const handleAnswer = async (
   signal?: AbortSignal,
 ) => {
   return handleMessageStreaming(conversation, { content, role: "user" }, onChange, signal);
+};
+
+export const handleAssitantAnswer = async (
+  conversation: LiteRtConversation,
+  content: string,
+  onChange: (value: string) => void,
+  signal?: AbortSignal,
+) => {
+  return handleMessageStreaming(conversation, { content, role: "assistant" }, onChange, signal);
+};
+
+export const handleConversationResult = async (
+  stage: TChatStage,
+  conversation: LiteRtConversation,
+): Promise<TConversationResult> => {
+  const [count, benchmark] = await Promise.all([
+    conversation.getTokenCount(),
+    conversation.getBenchmarkInfo(),
+  ]);
+  return {
+    stage,
+    count,
+    benchmark: {
+      decodeSpeed: benchmark.lastDecodeTokensPerSecond,
+      timeToFirstToken: benchmark.timeToFirstTokenInSecond,
+      prefillSpeed: benchmark.lastPrefillTokensPerSecond,
+    },
+  };
 };
 
 const handleMessageStreaming = async (

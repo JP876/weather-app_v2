@@ -12,6 +12,18 @@ export type TForecastData = {
   days: { date: string; minC: number; maxC: number; description: string }[];
 };
 
+export type TChatStage = "classify" | "weather" | "chat";
+
+export type TConversationResult = {
+  stage: TChatStage;
+  count: number;
+  benchmark?: {
+    decodeSpeed: number;
+    timeToFirstToken: number;
+    prefillSpeed: number;
+  };
+};
+
 export type TToolOutcome =
   | { type: "data"; data: TForecastData }
   | { type: "error"; message: string }

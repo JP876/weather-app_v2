@@ -34,7 +34,7 @@ const ChatButton = () => {
       if (!liteRt.isReady) {
         await storage.read(model.name, (file) => {
           return liteRt.create(
-            { model: file, benchmarkEnabled: true },
+            { model: file, benchmarkEnabled: true, mainExecutorSettings: { maxNumTokens: 2048 } },
             { signal: controller.signal },
           );
         });
