@@ -2,19 +2,15 @@ import ChatIcon from "@mui/icons-material/Chat";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import { getDefaultStore, useAtomValue, useSetAtom } from "jotai";
+import { useState } from "react";
 
 import { activeConversationAtom, ensureLiteRtAtom } from "../../../atoms/litert";
 import { fileExistsAtom, storageAtom } from "../../../atoms/opfs";
 import { MODEL_OPTIONS } from "../../../consts";
 import useModal from "../../../hooks/useModal";
-import { useState } from "react";
+import { TOOL_INSTRUCTIONS } from "./consts";
 
 const model = MODEL_OPTIONS[1];
-
-const TOOL_INSTRUCTIONS = `You are a helpful assistant. You can call one tool: get_weather(city: string, days: integer 1 or 7).
-  If the user asks about weather or a forecast, reply with ONLY this JSON:
-  {"tool":"get_forecast","args":{"city":"<city>","country":"<ISO 3166-1 alpha-2 or empty>","days":<1 or 7, default 1>}}
-  Otherwise answer normally. Never invent weather data.`;
 
 const ChatButton = () => {
   const [loading, setLoading] = useState(false);
@@ -58,7 +54,9 @@ const ChatButton = () => {
       }
 
       setActiveConversation(conversation);
-      openModal("chat");
+      setTimeout(() => {
+        openModal("chat");
+      }, 500);
     } catch (err) {
       if (!controller.signal.aborted) console.error(err);
     } finally {

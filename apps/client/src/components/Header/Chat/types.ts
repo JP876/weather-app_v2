@@ -1,6 +1,4 @@
-export type TChatStatusInfo =
-  | { loading: false; error: null | Error; isAborted: boolean }
-  | { loading: true; error: null; isAborted: boolean };
+import type { TCity } from "@weather-sphere/types";
 
 export type TForecastArgs = {
   city: string;
@@ -23,6 +21,20 @@ export type TChatMessage = {
   id: string;
   role: "user" | "assistant" | "system";
   content: string;
+  options?: TCity[];
+  isOptionChecked?: boolean;
+  loadingStatus?: "routing" | "fetching";
 };
 
 export type TRoute = { tool: "get_forecast"; args: TForecastArgs } | { tool: "none" };
+
+export type TCityMatch =
+  { kind: "exact"; city: TCity } | { kind: "suggest"; options: TCity[] } | { kind: "unknown" };
+
+export type TSendMessageErrors =
+  | "ROUTER_START"
+  | "ROUTER_RESPONSE"
+  | "ROUTER_DELETE"
+  | "ROUTER_ABORTED"
+  | "CITY_SEARCH_DB"
+  | "FETCH_FORECAST";

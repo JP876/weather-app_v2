@@ -119,7 +119,7 @@ const CityForecastMain = () => {
   useEffect(() => {
     const controller = new AbortController();
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && process.env.NODE_ENV !== "development") {
         refetchWeatherData();
       }
     };

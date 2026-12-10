@@ -49,29 +49,15 @@ export const currentWeatherDataAtom = atom((get) => {
 });
 
 export const searchValueAtom = atom("");
-
-let fuse: Fuse<TCity> | null = null;
-
-const setFuse = (data: TCity[]) => {
-  return new Fuse<TCity>(data, {
-    includeScore: true,
-    includeMatches: true,
-    threshold: 0.5,
-    keys: [
-      { name: "city", weight: 1 },
-      { name: "country", weight: 0.8 },
-    ],
-  });
-};
+export const citiesFuseAtom = atom<Fuse<TCity> | null>(null);
 
 export const filteredCitiesAtom = atom((get) => {
   const value = get(searchValueAtom);
   const cities = get(citiesFetchInfoAtom).data;
+  const fuse = get(citiesFuseAtom);
 
-  if (!Array.isArray(cities)) return null;
+  if (!Array.isArray(cities) || !fuse) return null;
   if (value === "") return cities;
-
-  if (fuse === null) fuse = setFuse(cities);
 
   return fuse.search({ $or: [{ city: value }, { country: value }] }).map((el) => ({ ...el.item }));
 });
