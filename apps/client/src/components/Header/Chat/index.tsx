@@ -7,7 +7,7 @@ import {
   Stack,
   type SlideProps,
 } from "@mui/material";
-import { useAtomValue, useSetAtom } from "jotai";
+import { Provider, useAtomValue, useSetAtom } from "jotai";
 import { forwardRef } from "react";
 
 import { modalAtom } from "../../../atoms";
@@ -15,6 +15,9 @@ import { disposeLiteRtLmAtom } from "../../../atoms/litert";
 import useModal from "../../../hooks/useModal";
 import { GlassDialog } from "../../ui/styledComps";
 import ChatContainer from "./ChatContainer";
+import { ErrorBoundary } from "react-error-boundary";
+import useSnackbar from "../../../hooks/useSnackbar";
+import { INITIALIZE_ERROR_MESSAGE } from "./consts";
 
 const SlideTransition = forwardRef((props: SlideProps, ref) => {
   return <Slide direction="down" ref={ref} {...props} />;
@@ -54,10 +57,20 @@ const ChatDialog = ({ children }: TChatMainProps) => {
 };
 
 const ChatMain = () => {
+  const { openSnackbar } = useSnackbar();
+
+  const handleOnError = () => {
+    openSnackbar({ severity: "error", message: INITIALIZE_ERROR_MESSAGE });
+  };
+
   return (
-    <ChatDialog>
-      <ChatContainer />
-    </ChatDialog>
+    <ErrorBoundary fallbackRender={() => null} onError={handleOnError}>
+      <ChatDialog>
+        <Provider>
+          <ChatContainer />
+        </Provider>
+      </ChatDialog>
+    </ErrorBoundary>
   );
 };
 

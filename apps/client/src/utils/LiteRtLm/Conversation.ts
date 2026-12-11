@@ -2,6 +2,7 @@ import type { Conversation, Message, MessageLike } from "@litert-lm/core";
 
 import type { TConversationEvents, TConversationListener, TTurnOutcome } from "./types";
 import EventEmitter from "../EventEmitter";
+import { ContextFullError } from "./errors";
 
 class LiteRtConversation {
   private closed = false;
@@ -105,6 +106,13 @@ class LiteRtConversation {
         outcome = "error";
         failure = error;
       }
+
+      if (
+        error.message.includes("Max number of tokens reached") ||
+        error.message.includes("Not enough space left in the context window for the input:")
+      ) {
+        throw new ContextFullError(error.message, { ...error });
+      }
       throw error;
     } finally {
       signal?.removeEventListener("abort", onAbort);
@@ -137,6 +145,13 @@ class LiteRtConversation {
       } else {
         outcome = "error";
         failure = error;
+      }
+
+      if (
+        error.message.includes("Max number of tokens reached") ||
+        error.message.includes("Not enough space left in the context window for the input:")
+      ) {
+        throw new ContextFullError(error.message, { ...error });
       }
       throw error;
     } finally {

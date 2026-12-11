@@ -1,73 +1,26 @@
-import SendIcon from "@mui/icons-material/Send";
-import {
-  Box,
-  Button,
-  FormControl,
-  IconButton,
-  InputAdornment,
-  List,
-  ListItem,
-  ListItemText,
-  OutlinedInput,
-  Stack,
-  Typography,
-} from "@mui/material";
-import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useId } from "react";
+import { Box, Button, List, ListItem, ListItemText, Stack, Typography } from "@mui/material";
+import { atom, useAtomValue, useSetAtom } from "jotai";
 
-import { activeConversationAtom } from "../../../atoms/litert";
-import { historyAtom, questionsAtom, sendMessageAtom } from "./atoms";
-
-const ChatQuestionInput = () => {
-  const composerId = useId();
-
-  const activeConversation = useAtomValue(activeConversationAtom);
-  const [question, setQuestion] = useAtom(questionsAtom);
-  const sendMessage = useSetAtom(sendMessageAtom);
-
-  const handleSendMessage = async () => {
-    const container = document.getElementById("chat-list-container");
-    if (container) {
-      container.scrollTop = container.scrollHeight;
-    }
-    await sendMessage({ containerEl: container });
-  };
-
-  return (
-    <FormControl fullWidth size="small" variant="outlined">
-      <OutlinedInput
-        id={`${composerId}-input`}
-        type="text"
-        disabled={!activeConversation}
-        value={question}
-        onChange={(e) => setQuestion(e.target.value)}
-        endAdornment={
-          <InputAdornment position="end">
-            <IconButton
-              disabled={!question}
-              size="small"
-              color="primary"
-              onClick={handleSendMessage}
-            >
-              <SendIcon />
-            </IconButton>
-          </InputAdornment>
-        }
-      />
-    </FormControl>
-  );
-};
+import { historyAtom, sendMessageAtom, updateLastHistoryMessageAtom } from "./atoms";
+import ChatQuestionInput from "./ChatQuestionInput";
+import { RESPONSE_ERROR_MESSAGE } from "./consts";
 
 const ChatContainerList = () => {
   const history = useAtomValue(historyAtom);
-  const sendMessage = useSetAtom(sendMessageAtom);
 
-  const handleSendMessage = (cityData: { city: string; country: string }) => {
-    sendMessage({
+  const sendMessage = useSetAtom(sendMessageAtom);
+  const updateLastMessage = useSetAtom(updateLastHistoryMessageAtom);
+
+  const handleSendMessage = async (cityData: { city: string; country: string }) => {
+    const [error] = await sendMessage(`${cityData.city}, ${cityData.country}`, {
       containerEl: document.getElementById("chat-list-container"),
-      question: `${cityData.city}, ${cityData.country}`,
       cityData: cityData,
     });
+
+    if (error) {
+      updateLastMessage({ content: RESPONSE_ERROR_MESSAGE });
+      return;
+    }
   };
 
   return (
@@ -75,6 +28,8 @@ const ChatContainerList = () => {
       id="chat-list-container"
       disablePadding
       sx={(theme) => ({
+        display: "flex",
+        flexDirection: "column",
         gap: theme.spacing(2),
         maxHeight: "60vh",
         overflowY: "auto",
@@ -84,10 +39,10 @@ const ChatContainerList = () => {
       })}
       dense
     >
-      {history.map((message, index) => (
+      {history.map((message) => (
         <ListItem
           disablePadding
-          key={index}
+          key={message.id}
           sx={(theme) => ({
             display: "flex",
             flexDirection: "column",
@@ -100,9 +55,6 @@ const ChatContainerList = () => {
             borderRadius: theme.spacing(0.5),
             ...(message.role === "user" && {
               backgroundColor: theme.alpha(theme.palette.primary.main, 0.1),
-            }),
-            ...(index !== history.length - 1 && {
-              marginBottom: theme.spacing(2),
             }),
           })}
         >
@@ -130,13 +82,19 @@ const ChatContainerList = () => {
 
 const ChatIntro = () => {
   const sendMessage = useSetAtom(sendMessageAtom);
+  const updateLastMessage = useSetAtom(updateLastHistoryMessageAtom);
 
-  const handleSendMessage = (cityData: { city: string; country?: string }) => {
-    sendMessage({
+  const handleSendMessage = async (cityData: { city: string; country?: string }) => {
+    const q = `What is weather forecast for ${cityData.city}${cityData.country ? `, ${cityData.country}` : ""}?`;
+    const [error] = await sendMessage(q, {
       containerEl: document.getElementById("chat-list-container"),
-      question: `What is weather forecast for ${cityData.city}${cityData.country ? `, ${cityData.country}` : ""}?`,
       cityData: cityData,
     });
+
+    if (error) {
+      updateLastMessage({ content: RESPONSE_ERROR_MESSAGE });
+      return;
+    }
   };
 
   return (

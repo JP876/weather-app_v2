@@ -16,16 +16,6 @@ import type {
   TSendMessageErrors,
 } from "./types";
 
-export function normalizeCityInfo(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9 ]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 export function parseRoute(raw: string): TRoute {
   const match = raw.match(/\{[\s\S]*\}/);
   if (!match) return { tool: "none" };
@@ -130,7 +120,7 @@ export const handleRouter = async (
   liteRt: LiteRtLM,
   question: string,
   signal?: AbortSignal,
-): Promise<[SendMessageError, null] | [null, TRoute]> => {
+): Promise<[SendMessageError, null] | [null, TRoute & { count: number }]> => {
   const conversation = liteRt.startConversation({
     preface: { messages: [{ role: "assistant", content: ROUTER_INSTRUCTIONS }] },
   });
@@ -153,6 +143,8 @@ export const handleRouter = async (
     ];
   }
 
+  const count = await router.getTokenCount();
+
   const [deleteError] = await withCatch(router.delete());
   if (deleteError) {
     return [new SendMessageError(deleteError.message, "ROUTER_DELETE"), null];
@@ -162,7 +154,7 @@ export const handleRouter = async (
     Array.isArray(response.content) && response.content[0].type === "text"
       ? response.content[0].text
       : response.content?.toString() || "";
-  return [null, parseRoute(text)];
+  return [null, { ...parseRoute(text), count }];
 };
 
 export const handleAnswer = async (

@@ -1,3 +1,11 @@
+export const MAX_TOKENS = 2048;
+
+export const INITIALIZE_ERROR_MESSAGE =
+  "The chat couldn't load on this device. Restarting the app may help.";
+export const DEFAULT_ERROR_MESSAGE = "Something went wrong while starting the chat.";
+export const RESPONSE_ERROR_MESSAGE =
+  "Sorry, I couldn't finish that answer. Try asking again, or make your question shorter.";
+
 export const TOOL_INSTRUCTIONS = `You are a helpful assistant. You have option to call: get_weather(city: string, days: integer 1 or 7).
   If the user asks about weather or a forecast, reply with ONLY this JSON:
   {"tool":"get_forecast","args":{"city":"<city>","country":"<ISO 3166-1 alpha-2 or empty>","days":<1 or 7, default 1>}}
@@ -16,5 +24,3 @@ export const ROUTER_INSTRUCTIONS = `You are a helpful assistant.
   Reply: {"tool":"get_forecast","args":{"city":"Paris","country":"FR","days":1}}
 
   For every other message, return {"tool": "none"}`;
-
-export const DEFAULT_SEND_MESSAGE_ERROR = "Something went wrong while processing request";

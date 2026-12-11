@@ -33,7 +33,7 @@ class LiteRtLM {
   private engineFactory: TEngineFactory;
   private conversations = new Map<string, LiteRtConversation>();
   private _state: TLiteRtState = "idle";
-  private pendingCreate?: Promise<void>;
+  private pendingCreate?: Promise<Engine | undefined>;
   private events = new EventEmitter<TLiteRtEvents>({ name: "LiteRtLM" });
 
   constructor(engineFactory?: TEngineFactory) {
@@ -91,10 +91,7 @@ class LiteRtLM {
   }
 
   // ---- Lifecycle ----
-  private async createInternal(
-    engineSettings: EngineSettings,
-    options: TCreateEngineOptions = {},
-  ): Promise<void> {
+  private async createInternal(engineSettings: EngineSettings, options: TCreateEngineOptions = {}) {
     this.setState("loading");
     this.events.emit("loading", { stage: "creating-engine" });
 
@@ -112,6 +109,8 @@ class LiteRtLM {
       this.events.emit("loading", { stage: "ready-check" });
       this.setState("ready");
       this.events.emit("ready", undefined);
+
+      return this.engine;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       if (this._state !== "disposed") this.setState("error");
@@ -124,9 +123,15 @@ class LiteRtLM {
    * Loads the model. Concurrent calls share one in-flight promise.
    * Call this inside storage.read(name, fn) so the file lock covers initialization.
    */
-  create(engineSettings: EngineSettings, options: TCreateEngineOptions = {}): Promise<void> {
+  create(
+    engineSettings: EngineSettings,
+    options: TCreateEngineOptions = {},
+  ): Promise<Engine | undefined> {
     this.assertNotDisposed();
-    if (this._state === "ready") return Promise.resolve();
+
+    if (this.engine && this._state === "ready") {
+      return Promise.resolve(this.engine);
+    }
     if (this.pendingCreate) return this.pendingCreate;
 
     this.pendingCreate = this.createInternal(engineSettings, options).finally(() => {
