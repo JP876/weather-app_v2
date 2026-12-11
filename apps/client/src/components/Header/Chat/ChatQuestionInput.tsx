@@ -1,26 +1,63 @@
 import SendIcon from "@mui/icons-material/Send";
 import FormControl from "@mui/material/FormControl";
-import IconButton from "@mui/material/IconButton";
+import IconButton, { type IconButtonProps } from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
-import OutlinedInput from "@mui/material/OutlinedInput";
-import { getDefaultStore, useAtom, useSetAtom } from "jotai";
-import { useCallback, useEffect, useId, useRef } from "react";
+import OutlinedInput, { type OutlinedInputProps } from "@mui/material/OutlinedInput";
+import { getDefaultStore, useAtomValue, useSetAtom } from "jotai";
+import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ContextFullError } from "../../../utils/LiteRtLm/errors";
 import {
-  questionsAtom,
+  chatInfoAtom,
+  questionAtom,
   sendMessageAtom,
   startActiveConversationAtom,
   updateLastHistoryMessageAtom,
 } from "./atoms";
 import { DEFAULT_ERROR_MESSAGE, MAX_TOKENS, RESPONSE_ERROR_MESSAGE } from "./consts";
 
-const ChatQuestionInput = () => {
+const QuestionInput = (props: OutlinedInputProps) => {
   const composerId = useId();
+
+  const questionValue = useAtomValue(questionAtom);
+  const { status } = useAtomValue(chatInfoAtom);
+
+  return (
+    <OutlinedInput
+      id={`${composerId}-input`}
+      type="text"
+      value={questionValue}
+      {...props}
+      disabled={status === "loading" || props.disabled}
+    />
+  );
+};
+
+const QuestionActions = (props: IconButtonProps) => {
+  const questionValue = useAtomValue(questionAtom);
+  const { status } = useAtomValue(chatInfoAtom);
+
+  return (
+    <InputAdornment position="end">
+      <IconButton
+        size="small"
+        color="primary"
+        {...props}
+        disabled={!questionValue || status === "loading" || props.disabled}
+      >
+        <SendIcon />
+      </IconButton>
+    </InputAdornment>
+  );
+};
+
+const ChatQuestionInput = () => {
   const controllerRef = useRef(new AbortController());
 
-  const [question, setQuestion] = useAtom(questionsAtom);
+  const setQuestion = useSetAtom(questionAtom);
   const questionRef = useRef("");
+
+  const [loading, setLoading] = useState(false);
 
   const sendMessage = useSetAtom(sendMessageAtom);
   const startConversation = useSetAtom(startActiveConversationAtom, { store: getDefaultStore() });
@@ -32,11 +69,7 @@ const ChatQuestionInput = () => {
     questionRef.current = nextValue;
   };
 
-  const handleSendMessage = useCallback(async () => {
-    if (!questionRef.current || questionRef.current.trim() === "") {
-      return;
-    }
-
+  const sendUserMessage = useCallback(async () => {
     controllerRef.current = new AbortController();
 
     const container = document.getElementById("chat-list-container");
@@ -73,6 +106,15 @@ const ChatQuestionInput = () => {
     }
   }, []);
 
+  const handleSendMessage = useCallback(async () => {
+    if (!questionRef.current || questionRef.current.trim() === "") {
+      return;
+    }
+    setLoading(true);
+    await sendUserMessage();
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -93,26 +135,13 @@ const ChatQuestionInput = () => {
 
   return (
     <FormControl fullWidth size="small" variant="outlined">
-      <OutlinedInput
-        id={`${composerId}-input`}
-        type="text"
-        value={question}
+      <QuestionInput
         onChange={handleChange}
-        endAdornment={
-          <InputAdornment position="end">
-            <IconButton
-              disabled={!question}
-              size="small"
-              color="primary"
-              onClick={handleSendMessage}
-            >
-              <SendIcon />
-            </IconButton>
-          </InputAdornment>
-        }
+        disabled={loading}
+        endAdornment={<QuestionActions disabled={loading} onClick={handleSendMessage} />}
       />
     </FormControl>
   );
 };
 
-export default ChatQuestionInput;
+export default memo(ChatQuestionInput);

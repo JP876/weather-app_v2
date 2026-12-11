@@ -8,7 +8,7 @@ import {
   liteRtLmAtom,
   startConversationAtom,
 } from "../../../../atoms/litert";
-import type { TChatMessage, TConversationResult, TRoute } from "../types";
+import type { TChatInfo, TChatMessage, TConversationResult, TRoute } from "../types";
 import {
   handleAnswer,
   handleConversationResult,
@@ -21,8 +21,9 @@ import {
 import { TOOL_INSTRUCTIONS } from "../consts";
 import type LiteRtConversation from "../../../../utils/LiteRtLm/Conversation";
 
-export const questionsAtom = atom("");
+export const questionAtom = atom("");
 export const historyAtom = atom<TChatMessage[]>([]);
+export const chatInfoAtom = atom<TChatInfo>({ status: "idle", stage: "idle" });
 
 export const updateHistoryMessageByIdAtom = atom(
   null,
@@ -107,6 +108,7 @@ export const sendMessageAtom = atom(
     if (!conversation) return [new Error("Active conversation not found"), null];
     if (!fuse) return [new Error("Cities fuse not found"), null];
 
+    set(chatInfoAtom, { status: "loading", stage: "idle" });
     const assistantId = crypto.randomUUID();
 
     set(historyAtom, (prev) => {
@@ -119,7 +121,7 @@ export const sendMessageAtom = atom(
       }
       return newValue;
     });
-    set(questionsAtom, "");
+    set(questionAtom, "");
 
     if (containerEl) {
       setTimeout(() => (containerEl.scrollTop = containerEl.scrollHeight), 100);
@@ -136,21 +138,28 @@ export const sendMessageAtom = atom(
     let routerResponse: (TRoute & { count: number }) | null = null;
 
     if (!cityData) {
+      set(chatInfoAtom, { status: "loading", stage: "classify" });
       const [routerError, routerResult] = await handleRouter(liteRt, question, signal);
       if (routerError) {
+        set(chatInfoAtom, { status: "error", stage: "classify" });
         return [routerError, null];
       }
       routerResponse = routerResult;
     }
 
     if (routerResponse?.tool === "none") {
+      set(chatInfoAtom, { status: "loading", stage: "chat" });
       const [error] = await withCatch(
         handleAnswer(conversation, question, updateLastMessage, signal),
       );
+
       if (error) {
+        set(chatInfoAtom, { status: "error", stage: "chat" });
         return [error, null];
       }
+
       const results = await handleConversationResult("chat", conversation);
+      set(chatInfoAtom, { status: "idle", stage: "chat" });
       return [null, results];
     }
 
@@ -158,12 +167,14 @@ export const sendMessageAtom = atom(
     const countryReq = cityData?.country || routerResponse?.args.country;
 
     if (!cityReq) {
+      set(chatInfoAtom, { status: "error", stage: "cityInfo" });
       return [new Error("Requested city not found"), null];
     }
 
     const [cityInfoError, cityInfo] = await matchCity(fuse, cityReq, countryReq);
 
     if (cityInfoError) {
+      set(chatInfoAtom, { status: "error", stage: "cityInfo" });
       return [cityInfoError, null];
     }
 
@@ -179,6 +190,7 @@ export const sendMessageAtom = atom(
         );
 
         if (fetchError) {
+          set(chatInfoAtom, { status: "error", stage: "weather" });
           return [new Error(fetchError.message || "Fetch error"), null];
         }
 
@@ -197,10 +209,12 @@ export const sendMessageAtom = atom(
           handleAnswer(conversation, prompt, updateLastMessage, signal),
         );
         if (error) {
+          set(chatInfoAtom, { status: "error", stage: "weatherResponse" });
           return [error, null];
         }
 
         const results = await handleConversationResult("weather", conversation);
+        set(chatInfoAtom, { status: "idle", stage: "weatherResponse" });
         return [null, results];
       }
       case "suggest": {
@@ -208,17 +222,22 @@ export const sendMessageAtom = atom(
           options: cityInfo.options,
           isOptionChecked: false,
         });
+
         const results = await handleConversationResult("classify", conversation);
+        set(chatInfoAtom, { status: "idle", stage: "cityOptions" });
         return [null, results];
       }
       case "unknown": {
         updateLastMessage(
           `I couldn't find that city, so the weather forecast isn't available right now. Please check the spelling or try searching again with the city name and, if helpful, the country.`,
         );
+
         const results = await handleConversationResult("classify", conversation);
+        set(chatInfoAtom, { status: "idle", stage: "unknown" });
         return [null, results];
       }
       default:
+        set(chatInfoAtom, { status: "idle", stage: "unknown" });
         return [new Error("Unreachable"), null];
     }
   },

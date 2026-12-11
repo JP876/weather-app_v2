@@ -12,7 +12,13 @@ export type TForecastData = {
   days: { date: string; minC: number; maxC: number; description: string }[];
 };
 
-export type TChatStage = "classify" | "weather" | "chat";
+export type TChatStage = "idle" | "classify" | "weather" | "chat";
+export type TChatStatus = "idle" | "loading" | "error";
+
+export type TChatInfo = {
+  stage: TChatStage | "cityInfo" | "weatherResponse" | "cityOptions" | "unknown";
+  status: TChatStatus;
+};
 
 export type TConversationResult = {
   stage: TChatStage;
