@@ -123,6 +123,7 @@ export const handleRouter = async (
 ): Promise<[SendMessageError, null] | [null, TRoute & { count: number }]> => {
   const conversation = liteRt.startConversation({
     preface: { messages: [{ role: "assistant", content: ROUTER_INSTRUCTIONS }] },
+    sessionConfig: { maxOutputTokens: 1024 },
   });
   const [routerError, router] = await withCatch(conversation);
   if (routerError) {

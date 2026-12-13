@@ -8,6 +8,8 @@ import {
   liteRtLmAtom,
   startConversationAtom,
 } from "../../../../atoms/litert";
+import type LiteRtConversation from "../../../../utils/LiteRtLm/Conversation";
+import { TOOL_INSTRUCTIONS } from "../consts";
 import type { TChatInfo, TChatMessage, TConversationResult, TRoute } from "../types";
 import {
   handleAnswer,
@@ -18,8 +20,6 @@ import {
   SendMessageError,
   toolResultPromptWithSummary,
 } from "../utils";
-import { TOOL_INSTRUCTIONS } from "../consts";
-import type LiteRtConversation from "../../../../utils/LiteRtLm/Conversation";
 
 export const questionAtom = atom("");
 export const historyAtom = atom<TChatMessage[]>([]);
@@ -128,9 +128,11 @@ export const sendMessageAtom = atom(
     }
 
     const updateLastMessage = (
-      value: string,
+      value?: string,
       rest?: Omit<TChatMessage, "content" | "role" | "id">,
     ) => {
+      const updated: Partial<TChatMessage> = { ...rest };
+      if (value) updated.content = value;
       set(updateHistoryMessageByIdAtom, assistantId, { content: value, ...rest });
       if (containerEl) containerEl.scrollTop = containerEl.scrollHeight;
     };
@@ -225,6 +227,7 @@ export const sendMessageAtom = atom(
 
         const results = await handleConversationResult("classify", conversation);
         set(chatInfoAtom, { status: "idle", stage: "cityOptions" });
+
         return [null, results];
       }
       case "unknown": {

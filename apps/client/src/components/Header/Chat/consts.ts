@@ -24,3 +24,15 @@ export const ROUTER_INSTRUCTIONS = `You are a helpful assistant.
   Reply: {"tool":"get_forecast","args":{"city":"Paris","country":"FR","days":1}}
 
   For every other message, return {"tool": "none"}`;
+
+export const CITIES_OPTIONS_INSTRUCTIONS = `
+    The user asked about the weather in "{city}", but more than one place matches that name.
+    These are the matching places, shown to the user as buttons:
+    {options}
+
+    Ask one short question asking which place they meant.
+    Do not list the places again in your reply, because the buttons already show them.
+    If the user later asks for other options, refer to the list above and say which places you can offer.
+    Do not give a forecast.
+    Reply in plain text in one or two sentences.
+  `;

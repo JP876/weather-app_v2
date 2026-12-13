@@ -3,7 +3,7 @@ import FormControl from "@mui/material/FormControl";
 import IconButton, { type IconButtonProps } from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import OutlinedInput, { type OutlinedInputProps } from "@mui/material/OutlinedInput";
-import { getDefaultStore, useAtomValue, useSetAtom } from "jotai";
+import { atom, getDefaultStore, useAtomValue, useSetAtom } from "jotai";
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ContextFullError } from "../../../utils/LiteRtLm/errors";
@@ -33,8 +33,10 @@ const QuestionInput = (props: OutlinedInputProps) => {
   );
 };
 
+const isQuestionEmptyAtom = atom((get) => !get(questionAtom));
+
 const QuestionActions = (props: IconButtonProps) => {
-  const questionValue = useAtomValue(questionAtom);
+  const isEmpty = useAtomValue(isQuestionEmptyAtom);
   const { status } = useAtomValue(chatInfoAtom);
 
   return (
@@ -43,7 +45,7 @@ const QuestionActions = (props: IconButtonProps) => {
         size="small"
         color="primary"
         {...props}
-        disabled={!questionValue || status === "loading" || props.disabled}
+        disabled={isEmpty || status === "loading" || props.disabled}
       >
         <SendIcon />
       </IconButton>
