@@ -5,7 +5,7 @@ import { type TCity } from "@weather-sphere/types";
 import { withCatch } from "@weather-sphere/utils";
 import { citiesFetchInfoAtom, updateFuseAtom } from "../atoms";
 import type { FetchInfoError } from "../atoms/types";
-import { db } from "../utils/db";
+import { db, readCitiesDB } from "../utils/db";
 import readNdjson from "../utils/readNdjson";
 
 const BATCH_SIZE = 1_000;
@@ -26,26 +26,6 @@ const readCityData = async (
   }
   await onNextBatch(batch, true);
 };
-
-async function* readCitiesFromDb(signal: AbortSignal) {
-  let offset = 0;
-
-  while (!signal.aborted) {
-    const batch = await db.cities
-      .orderBy("population")
-      .reverse()
-      .offset(offset)
-      .limit(BATCH_SIZE)
-      .toArray();
-
-    if (batch.length === 0) return;
-
-    yield batch;
-    offset += batch.length;
-
-    if (batch.length < BATCH_SIZE) return;
-  }
-}
 
 const isLoadedAtom = atom((get) => {
   const { isLoading, data } = get(citiesFetchInfoAtom);
@@ -97,7 +77,7 @@ const useFetchCities = () => {
 
     if (!countError && cityCount < 0) {
       const readCityData = async (onNextBatch: (cities: TCity[]) => Promise<void>) => {
-        for await (const batch of readCitiesFromDb(signal)) {
+        for await (const batch of readCitiesDB({ signal })) {
           await onNextBatch(batch);
         }
       };

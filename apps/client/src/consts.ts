@@ -8,13 +8,15 @@ export const REFETCH_LIMIT = 10;
 export const FAV_CITY_LIMIT = 20;
 
 export const MODEL_OPTIONS: TModelOption[] = [
+  // {
+  //   name: "Gemma 4 E4B (web)",
+  //   fullName: "gemma-4-E4B-it-web.litertlm",
+  //   url: "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-web.litertlm",
+  //   size: "2.97 GB",
+  // },
   {
-    name: "gemma-4-E4B-it-web.litertlm",
-    url: "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-web.litertlm",
-    size: "2.97 GB",
-  },
-  {
-    name: "gemma-4-E2B-it-web.litertlm",
+    name: "Gemma 4 E2B (web)",
+    fullName: "gemma-4-E2B-it-web.litertlm",
     url: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm",
     size: "2.01 GB",
   },

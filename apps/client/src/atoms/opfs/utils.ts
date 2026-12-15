@@ -1,10 +1,11 @@
+import { LOCK_PREFIX } from "../../utils/OpfsStorage/consts";
 import { HttpError } from "../../utils/OpfsStorage/errors";
-import { LABEL_PREFIX } from "./consts";
 import type { TDownloadStatus, TFileBlobAtom } from "./types";
 
 export function modelNameFromLabel(label: string): string | undefined {
-  if (!label.startsWith(LABEL_PREFIX)) return undefined;
-  return label.slice(LABEL_PREFIX.length);
+  const prefix = `${LOCK_PREFIX}models/`;
+  if (!label.startsWith(prefix)) return undefined;
+  return label.slice(prefix.length);
 }
 
 // True while a download is in flight and can be cancelled.

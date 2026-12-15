@@ -11,8 +11,7 @@ import useModal from "../../../hooks/useModal";
 import { startActiveConversationAtom } from "./atoms";
 import useSnackbar from "../../../hooks/useSnackbar";
 import { INITIALIZE_ERROR_MESSAGE } from "./consts";
-
-const model = MODEL_OPTIONS[1];
+import { activeModelAtom } from "../../../atoms";
 
 const ChatButton = () => {
   const [loading, setLoading] = useState(false);
@@ -26,12 +25,18 @@ const ChatButton = () => {
   const createEngine = useSetAtom(createEngineAtom);
 
   const exists = Object.values(fileExists).some(Boolean);
+  const activeModel = useAtomValue(activeModelAtom);
+
+  const disabled = !exists || !activeModel?.fullName;
 
   const handleClick = async () => {
+    const model = MODEL_OPTIONS.find((m) => m.fullName === activeModel?.fullName);
+    if (!model) return;
+
     ensureLiteRt();
     setLoading(true);
 
-    const [engineError] = await createEngine(model.name);
+    const [engineError] = await createEngine(model.fullName);
     if (engineError) {
       openSnackbar({ severity: "error", message: INITIALIZE_ERROR_MESSAGE });
       setLoading(false);
@@ -52,9 +57,13 @@ const ChatButton = () => {
   };
 
   return (
-    <Tooltip arrow disableInteractive title={exists ? "Chat" : "Download model/s inside Settings"}>
+    <Tooltip
+      arrow
+      disableInteractive
+      title={!disabled ? "Chat" : "Download model/s inside Settings"}
+    >
       <span>
-        <IconButton disabled={!exists} loading={loading} size="small" onClick={handleClick}>
+        <IconButton disabled={disabled} loading={loading} size="small" onClick={handleClick}>
           <ChatIcon />
         </IconButton>
       </span>

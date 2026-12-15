@@ -133,6 +133,8 @@ const INITIAL_MODAL: Record<TModalNames, TModalValue> = {
   settings: { open: false },
   attributions: { open: false },
   chat: { open: false },
+  downloadModel: { open: false },
+  deleteModel: { open: false },
 };
 
 export const modalAtom = atom<Record<TModalNames, TModalValue>>(INITIAL_MODAL);
@@ -152,3 +154,9 @@ export const closeModalAtom = atom(null, (get, set, value: { name: string }) => 
 
 export const openConfirmSettingsAtom = atom(false);
 export const generalSettingAtom = atom<TGeneralSettings>(generalSettings);
+
+export const activeModelAtom = atomWithStorage<{ fullName: string } | null>("activeModel", null);
+
+export const updateActiveModelAtom = atom(null, (_get, set, value: { fullName: string } | null) => {
+  set(activeModelAtom, value);
+});
