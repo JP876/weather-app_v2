@@ -5,7 +5,7 @@ import ClearIcon from "@mui/icons-material/Clear";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import LocationCityIcon from "@mui/icons-material/LocationCity";
-import { useAtomValue } from "jotai";
+import { atom, useAtomValue } from "jotai";
 
 import ClampedTextContainer from "../../../ui/ClampedTextContainer";
 import Clock from "../../../ui/Clock";
@@ -31,8 +31,10 @@ const CityListItemButton = styled(Box)<BoxProps>(({ theme }) => ({
   },
 }));
 
+const cityItemSettingsAtom = atom((get) => get(userSettingsAtom).cityItem);
+
 const CityInfo = memo((props: CityInfoProps) => {
-  const cityInfoSettings = useAtomValue(userSettingsAtom)?.cityItem;
+  const cityInfoSettings = useAtomValue(cityItemSettingsAtom);
 
   const getCityInfo = (
     position: keyof TCityItem,

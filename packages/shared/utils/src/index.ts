@@ -50,7 +50,7 @@ export async function withFetch(
 }
 
 export async function readCSVFile<T>(
-  csvString: string,
+  csvString: string | Papa.LocalFile,
   options?: Omit<ParseConfig<T, string>, "complete" | "error">,
 ): Promise<ParseResult<T>> {
   return new Promise((resolve, reject) => {

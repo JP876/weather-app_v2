@@ -4,12 +4,12 @@ export type TCity = {
   city: string;
   city_ascii: string;
   country: string;
-  id: number | string;
+  id: number;
   iso2: string;
   iso3: string;
   lat: number | string;
   lng: number | string;
-  population: number | string;
+  population: number;
   timezone?: string;
 };
 

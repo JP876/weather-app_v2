@@ -1,9 +1,9 @@
+import Fuse from "fuse.js";
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import type { Vector3 } from "three";
-import Fuse from "fuse.js";
 
-import type { TWeatherData, TCity } from "@weather-sphere/types";
+import type { TCity, TWeatherData } from "@weather-sphere/types";
 import type {
   TCityItem,
   TFetchInfo,
@@ -36,7 +36,6 @@ export const currentWeatherDataAtom = atom((get) => {
 
   const temp = units === "imperial" ? "\u00B0F" : "\u00B0C";
   // const windSpeed = units === "imperial" ? "miles/hour" : "meter/sec";
-
   const w = data.current;
 
   return {
@@ -51,13 +50,28 @@ export const currentWeatherDataAtom = atom((get) => {
 export const searchValueAtom = atom("");
 export const citiesFuseAtom = atom<Fuse<TCity> | null>(null);
 
+export const updateFuseAtom = atom(null, (get, set) => {
+  const cities = get(citiesFetchInfoAtom).data;
+  if (!cities) return null;
+
+  const fuse = new Fuse<TCity>(cities, {
+    includeScore: true,
+    includeMatches: true,
+    threshold: 0.5,
+    keys: [
+      { name: "city", weight: 1 },
+      { name: "country", weight: 0.8 },
+    ],
+  });
+  set(citiesFuseAtom, fuse);
+});
+
 export const filteredCitiesAtom = atom((get) => {
   const value = get(searchValueAtom);
   const cities = get(citiesFetchInfoAtom).data;
   const fuse = get(citiesFuseAtom);
 
-  if (!Array.isArray(cities) || !fuse) return null;
-  if (value === "") return cities;
+  if (!fuse || value === "") return cities;
 
   return fuse.search({ $or: [{ city: value }, { country: value }] }).map((el) => ({ ...el.item }));
 });

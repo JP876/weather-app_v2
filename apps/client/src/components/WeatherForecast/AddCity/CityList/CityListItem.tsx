@@ -1,5 +1,5 @@
-import React from "react";
-import { useAtomValue } from "jotai";
+import React, { memo, useMemo } from "react";
+import { atom, useAtomValue } from "jotai";
 
 import { filteredCitiesAtom, userSettingsAtom } from "../../../../atoms";
 import { CityListItemContainer } from "../styledComps";
@@ -10,11 +10,22 @@ type CityListItemType = {
   index: number;
 };
 
-const CityListItem = ({ index }: CityListItemType) => {
-  const filteredCities = useAtomValue(filteredCitiesAtom);
-  const { leftClick, middleClick } = useAtomValue(userSettingsAtom);
+const clickActionsAtom = atom((get) => {
+  const { leftClick, middleClick } = get(userSettingsAtom);
+  return { leftClick, middleClick };
+});
 
-  const cityInfo = filteredCities?.[index] || null;
+const CityListItem = ({ index }: CityListItemType) => {
+  const { leftClick, middleClick } = useAtomValue(clickActionsAtom);
+
+  const cityInfoAtom = useMemo(() => {
+    return atom((get) => {
+      const data = get(filteredCitiesAtom);
+      return data ? data[index] : null;
+    });
+  }, [index]);
+  const cityInfo = useAtomValue(cityInfoAtom);
+
   const { isFavourite, navigateToFavouriteCity, saveFavouriteCity } = useCityItemActions(cityInfo);
 
   const onClick = () => {
@@ -67,4 +78,4 @@ const CityListItem = ({ index }: CityListItemType) => {
   );
 };
 
-export default CityListItem;
+export default memo(CityListItem);

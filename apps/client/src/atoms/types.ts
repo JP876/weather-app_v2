@@ -8,7 +8,7 @@ export type FetchInfoErrorTypes =
   | "API_ERROR_WITH_DB_DATA"
   | "REFETCH_LIMIT_REACHED";
 
-export type FetchInfoLoadingTypes = "INITIAL" | "REFETCH" | "REFRESH";
+export type FetchInfoLoadingTypes = "INITIAL" | "BATCH" | "REFETCH" | "REFRESH";
 
 export type FetchInfoError = {
   msg: string;

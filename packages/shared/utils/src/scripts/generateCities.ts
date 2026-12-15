@@ -1,35 +1,42 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { once } from "node:events";
+import { createReadStream, createWriteStream } from "node:fs";
 import { fileURLToPath } from "node:url";
+import Papa from "papaparse";
 
-import { readCSVFile, findTimezone, withCatch } from "../index.ts";
 import { TCity } from "@weather-sphere/types";
+import { findTimezone } from "../index.ts";
 
 const repoRoot = new URL("../../../../../", import.meta.url);
 const inputFile = new URL("data/worldcities.csv", repoRoot);
-const outputFile = new URL("apps/client/public/data/cities.v1.json", repoRoot);
+const outputFile = new URL("apps/client/public/data/cities.v1.ndjson", repoRoot);
 
 (async () => {
-  const csv = await readFile(inputFile, "utf-8");
-  const [parsedError, parsed] = await withCatch(
-    readCSVFile<TCity>(csv, { header: true, skipEmptyLines: "greedy" }),
-  );
+  const input = createReadStream(inputFile, { encoding: "utf8" });
+  const parser = Papa.parse(Papa.NODE_STREAM_INPUT, {
+    header: true,
+    skipEmptyLines: "greedy",
+  });
+  const writer = createWriteStream(outputFile, { encoding: "utf8" });
 
-  if (parsedError) {
-    throw new Error("CSV file parse error");
+  try {
+    input.pipe(parser);
+
+    for await (const city of parser as AsyncIterable<TCity>) {
+      const result = {
+        ...city,
+        timezone: findTimezone(+city.lat, +city.lng),
+      };
+
+      if (!writer.write(`${JSON.stringify(result)}\n`)) {
+        await once(writer, "drain");
+      }
+    }
+    writer.end();
+    await once(writer, "finish");
+
+    console.log(`Generated cities: ${fileURLToPath(outputFile)}`);
+  } catch (error: unknown) {
+    writer.destroy(error as Error);
+    throw error;
   }
-
-  if (parsed && parsed.errors.length > 0) {
-    throw new Error((parsed.errors || []).map((err) => err?.message).join("\n"));
-  }
-
-  const results = parsed.data.map((city) => ({
-    ...city,
-    timezone: findTimezone(+city.lat, +city.lng),
-  }));
-
-  await mkdir(dirname(fileURLToPath(outputFile)), { recursive: true });
-  await writeFile(outputFile, `${JSON.stringify(results)}\n`, "utf-8");
-
-  console.log(`Generated ${results.length} cities: ${fileURLToPath(outputFile)}`);
 })();
