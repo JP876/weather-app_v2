@@ -135,15 +135,16 @@ const INITIAL_MODAL: Record<TModalNames, TModalValue> = {
   chat: { open: false },
   downloadModel: { open: false },
   deleteModel: { open: false },
+  closeSettings: { open: false },
 };
 
 export const modalAtom = atom<Record<TModalNames, TModalValue>>(INITIAL_MODAL);
 
 export const openModalAtom = atom(
   null,
-  (get, set, value: { name: string } & Pick<TModalValue, "details">) => {
+  (get, set, value: { name: string; details?: TModalValue["details"] }) => {
     const prevData = get(modalAtom);
-    set(modalAtom, { ...(prevData || {}), [value.name]: { open: true, ...value.details } });
+    set(modalAtom, { ...(prevData || {}), [value.name]: { open: true, details: value.details } });
   },
 );
 
@@ -152,11 +153,16 @@ export const closeModalAtom = atom(null, (get, set, value: { name: string }) => 
   set(modalAtom, { ...prevData, [value.name]: { open: false } });
 });
 
-export const openConfirmSettingsAtom = atom(false);
 export const generalSettingAtom = atom<TGeneralSettings>(generalSettings);
 
 export const activeModelAtom = atomWithStorage<{ fullName: string } | null>("activeModel", null);
 
 export const updateActiveModelAtom = atom(null, (_get, set, value: { fullName: string } | null) => {
   set(activeModelAtom, value);
+});
+
+export const activateModelAtom = atom(null, (get, set, value: { fullName: string }) => {
+  const prevValue = get(activeModelAtom);
+  if (prevValue?.fullName) return;
+  set(activeModelAtom, { fullName: value.fullName });
 });

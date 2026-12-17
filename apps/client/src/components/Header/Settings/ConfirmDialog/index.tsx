@@ -1,27 +1,16 @@
 import CloseIcon from "@mui/icons-material/Close";
 import SaveIcon from "@mui/icons-material/Save";
 import Button from "@mui/material/Button";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Slide, { type SlideProps } from "@mui/material/Slide";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useAtom } from "jotai";
-import { forwardRef } from "react";
 
-import { openConfirmSettingsAtom } from "../../../../atoms";
 import useDelay from "../../../../hooks/useDelay";
 import useModal from "../../../../hooks/useModal";
 import useSaveSettings from "../../../../hooks/useSaveSettings";
 import useSnackbar from "../../../../hooks/useSnackbar";
-import { GlassDialog } from "../../../ui/styledComps";
-
-const SlideTransition = forwardRef((props: SlideProps, ref) => {
-  return <Slide direction="down" ref={ref} {...props} />;
-});
+import GlassDialogMain from "../../../ui/GlassDialogMain";
 
 const ConfirmDialog = () => {
-  const [openConfirm, setOpenConfirm] = useAtom(openConfirmSettingsAtom);
   const { closeModal } = useModal();
 
   const { loading, start } = useDelay();
@@ -29,10 +18,10 @@ const ConfirmDialog = () => {
   const { openSnackbar } = useSnackbar();
   const [saveSettings] = useSaveSettings();
 
-  const handleClose = (reason?: "backdropClick" | "escapeKeyDown") => {
+  const handleClose = (reason?: "backdropClick" | "escapeKeyDown" | "buttonClick") => {
     if (reason === "backdropClick") return;
-    setOpenConfirm(false);
-    closeModal("settings");
+    closeModal("closeSettings");
+    setTimeout(() => closeModal("settings"), 200);
   };
 
   const handleSaveSettings = async () => {
@@ -45,40 +34,35 @@ const ConfirmDialog = () => {
   };
 
   return (
-    <GlassDialog
-      open={openConfirm}
-      onClose={(_, reason) => handleClose(reason)}
+    <GlassDialogMain
+      name="closeSettings"
+      title="Settings"
       minWidth="36rem"
-      slots={{ transition: SlideTransition }}
+      onClose={(_, reason) => handleClose(reason)}
     >
-      <Stack direction="row" alignItems="center" justifyContent="space-between">
-        <DialogTitle>Settings</DialogTitle>
+      <Typography>
+        You have unsaved changes that will be lost if you close. Do you want to save changes?
+      </Typography>
+      <Stack direction="row" justifyContent="flex-end" alignItems="center" gap={2}>
+        <Button
+          startIcon={<SaveIcon fontSize="small" />}
+          size="small"
+          variant="contained"
+          loading={loading}
+          onClick={handleSaveSettings}
+        >
+          Save
+        </Button>
+        <Button
+          startIcon={<CloseIcon fontSize="small" />}
+          size="small"
+          variant="outlined"
+          onClick={() => handleClose()}
+        >
+          Don't Save
+        </Button>
       </Stack>
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <Typography>
-          You have unsaved changes that will be lost if you close. Do you want to save changes?
-        </Typography>
-        <Stack direction="row" justifyContent="flex-end" alignItems="center" gap={2}>
-          <Button
-            startIcon={<SaveIcon fontSize="small" />}
-            size="small"
-            variant="contained"
-            loading={loading}
-            onClick={handleSaveSettings}
-          >
-            Save
-          </Button>
-          <Button
-            startIcon={<CloseIcon fontSize="small" />}
-            size="small"
-            variant="outlined"
-            onClick={() => handleClose()}
-          >
-            Don't Save
-          </Button>
-        </Stack>
-      </DialogContent>
-    </GlassDialog>
+    </GlassDialogMain>
   );
 };
 

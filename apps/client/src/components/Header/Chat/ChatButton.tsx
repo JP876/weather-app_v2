@@ -29,6 +29,12 @@ const ChatButton = () => {
 
   const disabled = !exists || !activeModel?.fullName;
 
+  const getTooltipTitle = () => {
+    if (!exists) return "Download a model inside Settings and set it as active to start chatting.";
+    if (!activeModel?.fullName) return "Your model is ready. Set it as active to start chatting.";
+    return "Chat";
+  };
+
   const handleClick = async () => {
     const model = MODEL_OPTIONS.find((m) => m.fullName === activeModel?.fullName);
     if (!model) return;
@@ -57,11 +63,7 @@ const ChatButton = () => {
   };
 
   return (
-    <Tooltip
-      arrow
-      disableInteractive
-      title={!disabled ? "Chat" : "Download model/s inside Settings"}
-    >
+    <Tooltip arrow disableInteractive title={getTooltipTitle()}>
       <span>
         <IconButton disabled={disabled} loading={loading} size="small" onClick={handleClick}>
           <ChatIcon />

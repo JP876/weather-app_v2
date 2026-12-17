@@ -8,11 +8,11 @@ const useModal = () => {
   const open = useSetAtom(openModalAtom, { store: getDefaultStore() });
   const close = useSetAtom(closeModalAtom, { store: getDefaultStore() });
 
-  const openModal = useCallback((name: TModalNames, data?: Record<TModalNames, any>) => {
+  const openModal = useCallback((name: TModalNames, data?: Record<string, any>) => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-    open({ name, ...data });
+    open({ name, details: data });
   }, []);
 
   const closeModal = useCallback((name: TModalNames) => {

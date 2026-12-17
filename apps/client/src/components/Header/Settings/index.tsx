@@ -1,11 +1,5 @@
-import CloseIcon from "@mui/icons-material/Close";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import IconButton from "@mui/material/IconButton";
-import Slide, { type SlideProps } from "@mui/material/Slide";
-import Stack from "@mui/material/Stack";
 import { useAtomValue, useSetAtom } from "jotai";
-import { forwardRef, useEffect } from "react";
+import { lazy, useEffect } from "react";
 
 import {
   generalSettingAtom,
@@ -14,17 +8,16 @@ import {
   userSettingsAtom,
 } from "../../../atoms";
 import useCloseSettings from "../../../hooks/useCloseSettings";
-import { GlassDialog } from "../../ui/styledComps";
+import GlassDialogMain from "../../ui/GlassDialogMain";
 import ConfirmDialog from "./ConfirmDialog";
 import GeneralSettingsMain from "./GeneralSettings";
+
+const ConfirmDelete = lazy(() => import("./Models/ConfirmDelete"));
+const ConfirmDownload = lazy(() => import("./Models/ConfirmDownload"));
 
 type SettingsProps = {
   children: React.ReactNode;
 };
-
-const SlideTransition = forwardRef((props: SlideProps, ref) => {
-  return <Slide direction="down" ref={ref} {...props} />;
-});
 
 const SettingsDialog = ({ children }: SettingsProps) => {
   const { open } = useAtomValue(modalAtom)?.["settings"] || {};
@@ -49,33 +42,21 @@ const SettingsDialog = ({ children }: SettingsProps) => {
   }, [open]);
 
   return (
-    <GlassDialog
-      open={open}
-      onClose={onClose}
-      minWidth="48rem"
-      slots={{ transition: SlideTransition }}
-    >
-      <Stack direction="row" alignItems="center" justifyContent="space-between">
-        <DialogTitle>Settings</DialogTitle>
-        <IconButton size="small" onClick={onClose} sx={{ mr: 2 }}>
-          <CloseIcon />
-        </IconButton>
-      </Stack>
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {children}
-      </DialogContent>
-    </GlassDialog>
+    <GlassDialogMain name="settings" title="Settings" onClose={onClose}>
+      {children}
+    </GlassDialogMain>
   );
 };
 
 const SettingsMain = () => {
   return (
-    <>
-      <SettingsDialog>
-        <GeneralSettingsMain />
-      </SettingsDialog>
+    <SettingsDialog>
+      <GeneralSettingsMain />
+
       <ConfirmDialog />
-    </>
+      <ConfirmDelete />
+      <ConfirmDownload />
+    </SettingsDialog>
   );
 };
 

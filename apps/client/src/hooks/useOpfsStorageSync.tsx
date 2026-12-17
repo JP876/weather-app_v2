@@ -1,11 +1,12 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect } from "react";
 
+import { activateModelAtom } from "../atoms";
 import { fileExistsAtom, fileStateAtom, storageAtom } from "../atoms/opfs";
-import { modelNameFromLabel, parseFileLabel, patchState } from "../atoms/opfs/utils";
 import { refreshFolderAtom } from "../atoms/opfs/read";
-import useSnackbar from "./useSnackbar";
+import { parseFileLabel, patchState } from "../atoms/opfs/utils";
 import { MODEL_OPTIONS } from "../consts";
+import useSnackbar from "./useSnackbar";
 
 const useOpfsStorageSync = () => {
   const storage = useAtomValue(storageAtom);
@@ -13,6 +14,7 @@ const useOpfsStorageSync = () => {
   const setFileState = useSetAtom(fileStateAtom);
   const refresh = useSetAtom(refreshFolderAtom);
   const setFileExists = useSetAtom(fileExistsAtom);
+  const activateModel = useSetAtom(activateModelAtom);
 
   const { openSnackbar } = useSnackbar();
 
@@ -21,8 +23,6 @@ const useOpfsStorageSync = () => {
   }, [storage]);
 
   useEffect(() => {
-    const handled = new Set<string>();
-
     const unsubscribeActions = storage.subscribeActions(
       (actions) => {
         if (actions.some((a) => a.operation === "download")) {
@@ -47,35 +47,28 @@ const useOpfsStorageSync = () => {
 
             return next;
           });
-
-          for (const action of actions) {
-            if (action.status === "done") {
-              const name = modelNameFromLabel(action.label);
-              const model = MODEL_OPTIONS.find((m) => m.fullName === name);
-
-              if (model) {
-                openSnackbar({
-                  severity: "success",
-                  message: `${model.name} is ready. Set it as active to start chatting.`,
-                });
-              }
-            }
-          }
         }
 
         for (const action of actions) {
-          const isTerminal =
-            action.status === "done" || action.status === "cancelled" || action.status === "failed";
-          if (!isTerminal || handled.has(action.id)) continue;
-          handled.add(action.id);
+          if (action.status === "done") {
+            const { name, folder } = parseFileLabel(action.label);
+            storage
+              .exists(name, folder)
+              .then((exists) => {
+                const model = MODEL_OPTIONS.find((m) => m.fullName === name);
+                setFileExists((prev) => ({ ...prev, [name]: exists }));
 
-          const { folder, name } = parseFileLabel(action.label);
-          storage
-            .exists(name, folder)
-            .then((exists) => setFileExists((prev) => ({ ...prev, [name]: exists })))
-            .catch(() => {
-              // Keep the previous value; the next operation re-checks.
-            });
+                if (action.operation === "download" && exists && model) {
+                  activateModel({ fullName: model.fullName });
+                  openSnackbar({
+                    severity: "success",
+                    message: `${model.name} downloaded successfully. You're ready to chat.`,
+                    autoHideDuration: null,
+                  });
+                }
+              })
+              .catch(() => {});
+          }
         }
       },
       { operation: ["download", "deleteFile"] },

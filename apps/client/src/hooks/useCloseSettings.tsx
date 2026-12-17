@@ -1,13 +1,12 @@
-import { getDefaultStore, useSetAtom } from "jotai";
+import { getDefaultStore } from "jotai";
 import { useCallback } from "react";
 
-import { generalSettingAtom, openConfirmSettingsAtom, userSettingsAtom } from "../atoms";
+import { generalSettingAtom, userSettingsAtom } from "../atoms";
 import compareObjects from "../utils/compareObjects";
 import useModal from "./useModal";
 
 const useCloseSettings = () => {
-  const setOpenConfirm = useSetAtom(openConfirmSettingsAtom);
-  const { closeModal } = useModal();
+  const { closeModal, openModal } = useModal();
 
   const onClose = useCallback(() => {
     const userSettings = getDefaultStore().get(userSettingsAtom);
@@ -20,7 +19,7 @@ const useCloseSettings = () => {
     if (compareObjects(userSettingsCopy, generalSettings)) {
       closeModal("settings");
     } else {
-      setOpenConfirm(true);
+      openModal("closeSettings");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

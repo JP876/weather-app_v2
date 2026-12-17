@@ -64,4 +64,5 @@ export type TUserSettings = TGeneralSettings & {
   };
 };
 
-export type TModalNames = "settings" | "attributions" | "chat" | "downloadModel" | "deleteModel";
+export type TModalNames =
+  "settings" | "attributions" | "chat" | "downloadModel" | "deleteModel" | "closeSettings";
