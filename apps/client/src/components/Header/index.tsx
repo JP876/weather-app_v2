@@ -5,7 +5,7 @@ import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { styled, useColorScheme } from "@mui/material/styles";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 
 import useModal from "../../hooks/useModal";
@@ -13,6 +13,9 @@ import Clock from "../ui/Clock";
 import { GlassContainer } from "../ui/styledComps";
 import ChatButton from "./Chat/ChatButton";
 import ThemeMode from "./ThemeMode";
+import { useAtomValue } from "jotai";
+import { storageAtom } from "../../atoms/opfs";
+import { Badge } from "@mui/material";
 
 const SettingsMain = lazy(() => import("./Settings"));
 const ChatMain = lazy(() => import("./Chat"));
@@ -41,6 +44,36 @@ const HeaderLogo = () => {
   );
 };
 
+const SettingsButton = () => {
+  const [downloadingCount, setDownloadingCount] = useState<number>(0);
+
+  const storage = useAtomValue(storageAtom);
+  const { openModal } = useModal();
+
+  useEffect(() => {
+    const unsub = storage.subscribeActions(
+      (actions) => {
+        const count = actions.filter(
+          (a) => a.operation === "download" && a.status === "running",
+        ).length;
+        setDownloadingCount(count);
+      },
+      { operation: ["download"] },
+    );
+    return unsub;
+  }, [storage]);
+
+  return (
+    <Tooltip arrow disableInteractive title="Settings">
+      <Badge color="primary" badgeContent={downloadingCount} showZero={false}>
+        <IconButton size="small" onClick={() => openModal("settings")}>
+          <SettingsIcon />
+        </IconButton>
+      </Badge>
+    </Tooltip>
+  );
+};
+
 const HeaderContainer = styled(GlassContainer)(({ theme }) => ({
   gridRowStart: 1,
   gridColumnStart: 1,
@@ -57,8 +90,6 @@ const HeaderContainer = styled(GlassContainer)(({ theme }) => ({
 }));
 
 const HeaderMain = () => {
-  const { openModal } = useModal();
-
   return (
     <HeaderContainer component="header" onlyBottomShadow>
       <HeaderLogo />
@@ -67,11 +98,7 @@ const HeaderMain = () => {
         <Clock />
         <ThemeMode />
         <ChatButton />
-        <Tooltip arrow disableInteractive title="Settings">
-          <IconButton size="small" onClick={() => openModal("settings")}>
-            <SettingsIcon />
-          </IconButton>
-        </Tooltip>
+        <SettingsButton />
       </Stack>
 
       <Suspense fallback={null}>

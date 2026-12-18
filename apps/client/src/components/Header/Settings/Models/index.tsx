@@ -152,16 +152,47 @@ const DownloadModelButton = ({ fullName, exists, url, size, name }: TDownloadMod
   );
 };
 
+type TDeleteModelButtonProps = {
+  exists: boolean;
+  fullName: string;
+};
+
+const DeleteModelButton = ({ exists, fullName }: TDeleteModelButtonProps) => {
+  const { openModal } = useModal();
+
+  const handleClick = () => {
+    openModal("deleteModel", { fullName });
+  };
+
+  return (
+    <Tooltip arrow disableInteractive title={exists ? "Delete model" : ""}>
+      <span>
+        <IconButton size="small" color="error" disabled={!exists} onClick={handleClick}>
+          <DeleteIcon />
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+};
+
 const ModelListItem = ({ name, fullName, url, size }: TModelOption) => {
   const existsAtom = useMemo(() => {
     return atom((get) => get(fileExistsAtom)[fullName]);
   }, [fullName]);
 
   const exists = useAtomValue(existsAtom);
-  const { openModal } = useModal();
 
   return (
-    <ListItem disableGutters sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+    <ListItem
+      disableGutters
+      sx={(theme) => ({
+        display: "flex",
+        flexDirection: "column",
+        gap: theme.spacing(1),
+        border: `1px solid ${theme.palette.divider}`,
+        paddingInline: theme.spacing(2),
+      })}
+    >
       <Stack
         sx={{
           width: "100%",
@@ -187,18 +218,7 @@ const ModelListItem = ({ name, fullName, url, size }: TModelOption) => {
             url={url}
             size={size}
           />
-          <Tooltip arrow disableInteractive title={exists ? "Delete model" : ""}>
-            <span>
-              <IconButton
-                size="small"
-                color="error"
-                disabled={!exists}
-                onClick={() => openModal("deleteModel", { fullName })}
-              >
-                <DeleteIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
+          <DeleteModelButton exists={exists} fullName={fullName} />
         </Stack>
       </Stack>
       <ModelDownloadProgress fullName={fullName} name={name} />
@@ -220,7 +240,7 @@ const ModelsManager = () => {
         remove downloaded model anytime to free up storage.
       </Typography>
 
-      <List dense>
+      <List dense sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
         {MODEL_OPTIONS.map((model) => (
           <ModelListItem key={model.name} {...model} />
         ))}
