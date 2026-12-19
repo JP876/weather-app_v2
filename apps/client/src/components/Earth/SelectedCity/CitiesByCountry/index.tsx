@@ -1,69 +1,20 @@
-import { memo, useEffect, useState } from "react";
 import { Stack } from "@mui/material";
-import { useSetAtom } from "jotai";
-import type { DexieError } from "dexie";
+import { atom, getDefaultStore, useAtomValue } from "jotai";
+import { memo } from "react";
 
-import { db } from "../../../../utils/db";
+import { citiesByCountryFetchInfoAtom } from "../../../../atoms";
 import CitiesList from "./CitiesList";
-import { citiesByCountry } from "../../../../atoms";
-import type { TFetchInfo } from "../../../../atoms/types";
 import CitySearch from "./CitySearch";
-import { withCatch } from "@weather-sphere/utils";
-import type { TCity } from "@weather-sphere/types";
 
-const CitiesByCountry = ({ country }: { country?: string }) => {
-  const setCitiesByCountry = useSetAtom(citiesByCountry);
+const isLoadingAtom = atom((get) => get(citiesByCountryFetchInfoAtom).isLoading === "INITIAL");
 
-  const [fetchCitiesInfo, setFetchCitiesInfo] = useState<TFetchInfo<TCity[]>>({
-    data: null,
-    isLoading: false,
-    error: false,
-  });
-
-  useEffect(() => {
-    if (country) {
-      (async () => {
-        setFetchCitiesInfo((prevValue) => ({
-          ...prevValue,
-          error: false,
-          isLoading: "INITIAL",
-        }));
-
-        const [error, cities] = await withCatch<TCity[], DexieError>(
-          db.cities
-            .filter((city) => city.country === country)
-            .reverse()
-            .sortBy("population"),
-        );
-
-        if (error) {
-          setFetchCitiesInfo({
-            data: null,
-            isLoading: false,
-            error: { type: "INDEXED_DB_ERROR", msg: error.message, cause: error.cause },
-          });
-          return;
-        }
-
-        setFetchCitiesInfo({ data: cities, isLoading: false, error: false });
-        setCitiesByCountry(cities);
-      })();
-    }
-  }, [country, setCitiesByCountry]);
-
-  useEffect(() => {
-    return () => {
-      setCitiesByCountry(null);
-    };
-  }, [setCitiesByCountry]);
+const CitiesByCountry = () => {
+  const isLoading = useAtomValue(isLoadingAtom, { store: getDefaultStore() });
 
   return (
     <Stack gap={2} sx={{ overflow: "auto" }}>
-      <CitySearch
-        cities={fetchCitiesInfo.data || []}
-        isLoading={fetchCitiesInfo.isLoading === "INITIAL"}
-      />
-      <CitiesList isLoading={fetchCitiesInfo.isLoading} />
+      <CitySearch />
+      <CitiesList isLoading={isLoading} />
     </Stack>
   );
 };

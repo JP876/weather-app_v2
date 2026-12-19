@@ -32,12 +32,17 @@ const isLoadedAtom = atom((get) => {
   return !isLoading && Array.isArray(data);
 });
 
+const updateCitiesFuseAtom = atom(null, (get, set) => {
+  const { data } = get(citiesFetchInfoAtom);
+  if (data) set(updateFuseAtom, data);
+});
+
 const useFetchCities = () => {
   const controller = useRef<AbortController | null>(null);
   const isLoaded = useAtomValue(isLoadedAtom);
 
   const setCitiesFetchInfo = useSetAtom(citiesFetchInfoAtom);
-  const updateFuse = useSetAtom(updateFuseAtom);
+  const updateFuse = useSetAtom(updateCitiesFuseAtom);
 
   const updateCities = useCallback(
     async (

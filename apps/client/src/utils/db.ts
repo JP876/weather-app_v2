@@ -1,4 +1,4 @@
-import Dexie, { type Table } from "dexie";
+import Dexie, { type PromiseExtended, type Table } from "dexie";
 
 import type { TCity, TWeatherData } from "@weather-sphere/types";
 
@@ -19,17 +19,25 @@ class WeatherSphereDB extends Dexie {
 
 export const db = new WeatherSphereDB();
 
-export async function* readCitiesDB(options: { signal?: AbortSignal; batchSize?: number } = {}) {
+export async function* readCitiesDB(
+  options: {
+    signal?: AbortSignal;
+    batchSize?: number;
+    query?: (
+      dbCities: WeatherSphereDB["cities"],
+      offset: number,
+      batchSize: number,
+    ) => PromiseExtended<TCity[]>;
+  } = {},
+) {
   let offset = 0;
   const { signal, batchSize = 1_000 } = options;
 
   while (!signal?.aborted) {
-    const batch = await db.cities
-      .orderBy("population")
-      .reverse()
-      .offset(offset)
-      .limit(batchSize)
-      .toArray();
+    const query = options?.query
+      ? options.query(db.cities, offset, batchSize)
+      : db.cities.orderBy("population").reverse().offset(offset).limit(batchSize).toArray();
+    const batch = await query;
 
     if (batch.length === 0) return;
 

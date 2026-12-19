@@ -1,63 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { IconButton, InputAdornment, TextField } from "@mui/material";
 import ClearIcon from "@mui/icons-material/Clear";
-import { useSetAtom } from "jotai";
-import Fuse from "fuse.js";
+import { IconButton, InputAdornment, TextField } from "@mui/material";
+import { atom, getDefaultStore, useAtom, useAtomValue } from "jotai";
+import { memo, useEffect, useRef } from "react";
 
-import { citiesByCountry } from "../../../../atoms";
+import { citiesByCountryFuseAtom, searchValueAtom, selectedCountryAtom } from "../../../../atoms";
 import scrollCitiesList from "../../../../utils/scrollCitiesList";
 import { LIST_ID } from "./CitiesList";
-import type { TCity } from "@weather-sphere/types";
 
-type CitySearchProps = {
-  cities: TCity[];
-  isLoading: boolean;
-};
+const isFuseAvailableAtom = atom((get) => !!get(citiesByCountryFuseAtom));
 
-const CitySearch = ({ cities, isLoading }: CitySearchProps) => {
+const CitySearch = () => {
   const justMounted = useRef(true);
-  const [value, setValue] = useState("");
 
-  const setCitiesByCountry = useSetAtom(citiesByCountry);
+  const [value, setValue] = useAtom(searchValueAtom);
 
-  const fuse = useMemo(() => {
-    return new Fuse<TCity>(cities || [], {
-      includeScore: true,
-      includeMatches: true,
-      threshold: 0.5,
-      keys: [
-        { name: "city", weight: 1 },
-        { name: "population", weight: 0.8 },
-      ],
-    });
-  }, [cities]);
+  const selectedCountry = useAtomValue(selectedCountryAtom, { store: getDefaultStore() });
+  const isFuseAvailable = useAtomValue(isFuseAvailableAtom, { store: getDefaultStore() });
 
   const handleOnChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setValue(value);
     scrollCitiesList({ behavior: "smooth" }, LIST_ID);
-
-    if (!value) {
-      setCitiesByCountry(cities);
-    } else {
-      const results = fuse.search(value);
-      setCitiesByCountry(results.map((el) => ({ ...el.item })));
-    }
   };
 
   const handleClear = () => {
     setValue("");
-    setCitiesByCountry(cities);
     scrollCitiesList({ behavior: "smooth" }, LIST_ID);
   };
 
   useEffect(() => {
-    if (Array.isArray(cities) && !justMounted.current) {
+    if (selectedCountry && !justMounted.current) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setValue("");
     }
     justMounted.current = false;
-  }, [cities]);
+  }, [selectedCountry]);
 
   return (
     <TextField
@@ -65,14 +42,18 @@ const CitySearch = ({ cities, isLoading }: CitySearchProps) => {
       variant="outlined"
       placeholder="Search city..."
       fullWidth
-      disabled={!Array.isArray(cities) || cities.length < 2 || isLoading}
+      disabled={!isFuseAvailable}
       value={value}
       onChange={handleOnChange}
       slotProps={{
         input: {
           endAdornment: (
             <InputAdornment position="end">
-              <IconButton size="small" onClick={handleClear} disabled={isLoading || value === ""}>
+              <IconButton
+                size="small"
+                onClick={handleClear}
+                disabled={!isFuseAvailable || value === ""}
+              >
                 <ClearIcon fontSize="small" />
               </IconButton>
             </InputAdornment>
@@ -83,4 +64,4 @@ const CitySearch = ({ cities, isLoading }: CitySearchProps) => {
   );
 };
 
-export default CitySearch;
+export default memo(CitySearch);

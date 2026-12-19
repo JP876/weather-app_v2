@@ -21,6 +21,11 @@ const initialFetchInfo: { data: null; isLoading: false; error: false } = {
 
 export const citiesFetchInfoAtom = atom<TFetchInfo<TCity[]>>(initialFetchInfo);
 export const weatherFetchInfoAtom = atom<TFetchInfo<TWeatherData>>(initialFetchInfo);
+export const citiesByCountryFetchInfoAtom = atom<TFetchInfo<TCity[]>>(initialFetchInfo);
+
+export const citiesByCountryAtom = atom((get) => {
+  return get(citiesByCountryFetchInfoAtom).data;
+});
 
 export const lastTimeUpdatedAtom = atom((get) => {
   const data = get(weatherFetchInfoAtom).data;
@@ -48,22 +53,43 @@ export const currentWeatherDataAtom = atom((get) => {
 });
 
 export const searchValueAtom = atom("");
-export const citiesFuseAtom = atom<Fuse<TCity> | null>(null);
 
-export const updateFuseAtom = atom(null, (get, set) => {
-  const cities = get(citiesFetchInfoAtom).data;
+export const citiesFuseAtom = atom<Fuse<TCity> | null>(null);
+export const citiesByCountryFuseAtom = atom<Fuse<TCity> | null>(null);
+
+export const updateFuseAtom = atom(null, (_get, set, cities: TCity[]) => {
   if (!cities) return null;
 
   const fuse = new Fuse<TCity>(cities, {
     includeScore: true,
     includeMatches: true,
     threshold: 0.5,
+    distance: 80,
+    location: 0,
     keys: [
       { name: "city", weight: 1 },
       { name: "country", weight: 0.8 },
     ],
   });
   set(citiesFuseAtom, fuse);
+});
+
+export const updateCountryFuseAtom = atom(null, (get, set) => {
+  const cities = get(citiesByCountryAtom);
+  if (!cities) return null;
+
+  const fuse = new Fuse<TCity>(cities, {
+    includeScore: true,
+    includeMatches: true,
+    threshold: 0.5,
+    distance: 60,
+    findAllMatches: true,
+    keys: [
+      { name: "city", weight: 2 },
+      { name: "city_ascii", weight: 0.9 },
+    ],
+  });
+  set(citiesByCountryFuseAtom, fuse);
 });
 
 export const filteredCitiesAtom = atom((get) => {
@@ -126,7 +152,9 @@ export const userSettingsAtom = atomWithStorage<TUserSettings>("settings", {
 });
 
 export const selectedCityAtom = atom<(TCity & { position: Vector3 }) | null>(null);
-export const citiesByCountry = atom<TCity[] | null>(null);
+export const selectedCountryAtom = atom((get) => {
+  return get(selectedCityAtom)?.country;
+});
 
 type TModalValue = { open: boolean; details?: Record<string, any> };
 const INITIAL_MODAL: Record<TModalNames, TModalValue> = {

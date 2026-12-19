@@ -1,12 +1,19 @@
-import { useEffect, useState } from "react";
 import { atom, useAtomValue, useSetAtom } from "jotai";
+import { useEffect, useState } from "react";
 
-import SinglePoint from "../SinglePoint";
-import { db } from "../../../utils/db";
-import { citiesFetchInfoAtom, selectedCityAtom } from "../../../atoms";
-import calcCoordToPos from "../../../utils/calcCoordToPos";
-import { withCatch } from "@weather-sphere/utils";
 import type { TCity } from "@weather-sphere/types";
+import { withCatch } from "@weather-sphere/utils";
+import {
+  citiesByCountryFuseAtom,
+  citiesFetchInfoAtom,
+  selectedCityAtom,
+  updateCountryFuseAtom,
+} from "../../../atoms";
+import useSnackbar from "../../../hooks/useSnackbar";
+import calcCoordToPos from "../../../utils/calcCoordToPos";
+import { db } from "../../../utils/db";
+import useFetchCitiesByCountry from "../hooks/useFetchCitiesByCountry";
+import SinglePoint from "../SinglePoint";
 
 const isLoadingCitiesAtom = atom((get) => get(citiesFetchInfoAtom).isLoading);
 
@@ -14,11 +21,28 @@ const CitiesMain = () => {
   const [capitalCities, setCapitalCities] = useState<TCity[] | null>(null);
 
   const isLoadingCities = useAtomValue(isLoadingCitiesAtom);
-  const setSelectedCity = useSetAtom(selectedCityAtom);
 
-  const handleOnClick = (city: TCity) => {
+  const setSelectedCity = useSetAtom(selectedCityAtom);
+  const updateFuseByCountry = useSetAtom(updateCountryFuseAtom);
+  const setFuse = useSetAtom(citiesByCountryFuseAtom);
+
+  const [handleFetch] = useFetchCitiesByCountry();
+  const { openSnackbar } = useSnackbar();
+
+  const handleOnClick = async (city: TCity) => {
     const position = calcCoordToPos({ lat: +city.lat, lng: +city.lng });
     setSelectedCity({ ...city, position });
+    setFuse(null);
+
+    const [error] = await handleFetch(city.country);
+    if (error) {
+      openSnackbar({
+        severity: "error",
+        message: `Something went wrong while loading cities for ${city.country}. Please try again in a moment.`,
+      });
+      return;
+    }
+    updateFuseByCountry();
   };
 
   useEffect(() => {
