@@ -1,39 +1,42 @@
 import ClearIcon from "@mui/icons-material/Clear";
-import { IconButton, InputAdornment, TextField } from "@mui/material";
-import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
+import { CircularProgress, IconButton, InputAdornment, Stack, TextField } from "@mui/material";
+import { atom, useAtomValue, useSetAtom } from "jotai";
 import { memo } from "react";
 
-import { citiesFetchInfoAtom, searchValueAtom } from "../../../atoms";
+import { citiesFetchInfoAtom } from "../../../atoms";
+import {
+  currentValueAtom,
+  debouncedValueAtom,
+  isDebouncingAtom,
+} from "../../../atoms/atomWithDebounce";
 import scrollCitiesList from "../../../utils/scrollCitiesList";
 import { LIST_ID } from "./CityList";
 
 const isLoadingInitialAtom = atom((get) => get(citiesFetchInfoAtom).isLoading === "INITIAL");
 const errorsAtom = atom((get) => get(citiesFetchInfoAtom).error);
 
-const ClearSearchValue = memo(({ value }: { value: string }) => {
-  const setValue = useSetAtom(searchValueAtom);
+const isLoadingAtom = atom((get) => !!get(citiesFetchInfoAtom).isLoading);
 
-  const isLoadingInitial = useAtomValue(isLoadingInitialAtom);
-  const error = useAtomValue(errorsAtom);
-
-  const handleClear = () => {
-    scrollCitiesList({}, LIST_ID);
-    setValue("");
-  };
+const SearchProgress = memo(() => {
+  const isDebouncing = useAtomValue(isDebouncingAtom);
+  const isLoading = useAtomValue(isLoadingAtom);
 
   return (
-    <IconButton
-      size="small"
-      onClick={handleClear}
-      disabled={isLoadingInitial || !!error || value === ""}
+    <InputAdornment
+      position="end"
+      sx={(theme) => ({
+        opacity: +(isDebouncing || isLoading),
+        transition: theme.transitions.create(["opacity"]),
+      })}
     >
-      <ClearIcon />
-    </IconButton>
+      <CircularProgress size={20} />
+    </InputAdornment>
   );
 });
 
 const CitySearch = () => {
-  const [value, setValue] = useAtom(searchValueAtom);
+  const value = useAtomValue(currentValueAtom);
+  const setValue = useSetAtom(debouncedValueAtom);
 
   const isLoadingInitial = useAtomValue(isLoadingInitialAtom);
   const error = useAtomValue(errorsAtom);
@@ -43,6 +46,11 @@ const CitySearch = () => {
 
     scrollCitiesList({ behavior: "auto" }, LIST_ID);
     setValue(value);
+  };
+
+  const handleClear = () => {
+    scrollCitiesList({}, LIST_ID);
+    setValue("");
   };
 
   return (
@@ -57,9 +65,18 @@ const CitySearch = () => {
       slotProps={{
         input: {
           endAdornment: (
-            <InputAdornment position="end">
-              <ClearSearchValue value={value} />
-            </InputAdornment>
+            <Stack sx={{ flexDirection: "row", alignItems: "center" }}>
+              <SearchProgress />
+              <InputAdornment position="end">
+                <IconButton
+                  size="small"
+                  onClick={handleClear}
+                  disabled={isLoadingInitial || !!error || value === ""}
+                >
+                  <ClearIcon />
+                </IconButton>
+              </InputAdornment>
+            </Stack>
           ),
         },
       }}

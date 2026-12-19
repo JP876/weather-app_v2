@@ -1,13 +1,13 @@
-import { memo, useMemo } from "react";
-import { IconButton, Stack, styled, type StackProps } from "@mui/material";
-import VisibilityIcon from "@mui/icons-material/Visibility";
 import LocationCityIcon from "@mui/icons-material/LocationCity";
+import VisibilityIcon from "@mui/icons-material/Visibility";
+import { IconButton, Stack, styled, type StackProps } from "@mui/material";
 import { atom, getDefaultStore, useAtomValue, useSetAtom } from "jotai";
+import { memo, useMemo } from "react";
 
-import { citiesByCountryAtom, selectedCityAtom } from "../../../../atoms";
+import type { TCity } from "@weather-sphere/types";
+import { filteredCitiesAtom, selectedCityAtom } from "../../../../atoms";
 import calcCoordToPos from "../../../../utils/calcCoordToPos";
 import ClampedTextContainer from "../../../ui/ClampedTextContainer";
-import type { TCity } from "@weather-sphere/types";
 
 const Container = (props: StackProps) => (
   <Stack direction="row" alignItems="center" justifyContent="space-between" {...props} />
@@ -68,11 +68,11 @@ const CityListItemContent = memo(({ isSelected, city }: { isSelected: boolean; c
 
 const CityListItem = ({ index }: { index: number }) => {
   const cityAtom = useMemo(() => {
-    return atom((get) => get(citiesByCountryAtom)?.[index]);
+    return atom((get) => get(filteredCitiesAtom)?.[index]);
   }, [index]);
 
   const selectedCity = useAtomValue(selectedCityAtom, { store: getDefaultStore() });
-  const city = useAtomValue(cityAtom, { store: getDefaultStore() });
+  const city = useAtomValue(cityAtom);
 
   const isSelected = selectedCity?.id === city?.id;
 

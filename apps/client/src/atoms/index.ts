@@ -63,8 +63,8 @@ export const updateFuseAtom = atom(null, (_get, set, cities: TCity[]) => {
   const fuse = new Fuse<TCity>(cities, {
     includeScore: true,
     includeMatches: true,
-    threshold: 0.5,
-    distance: 80,
+    threshold: 0.4,
+    distance: 100,
     location: 0,
     keys: [
       { name: "city", weight: 1 },
@@ -81,27 +81,18 @@ export const updateCountryFuseAtom = atom(null, (get, set) => {
   const fuse = new Fuse<TCity>(cities, {
     includeScore: true,
     includeMatches: true,
-    threshold: 0.5,
-    distance: 60,
+    threshold: 0.4,
+    distance: 100,
     findAllMatches: true,
     keys: [
       { name: "city", weight: 2 },
-      { name: "city_ascii", weight: 0.9 },
+      { name: "city_ascii", weight: 0.8 },
     ],
   });
   set(citiesByCountryFuseAtom, fuse);
 });
 
-export const filteredCitiesAtom = atom((get) => {
-  const value = get(searchValueAtom);
-  const cities = get(citiesFetchInfoAtom).data;
-  const fuse = get(citiesFuseAtom);
-
-  if (!fuse || value === "") return cities;
-
-  return fuse.search({ $or: [{ city: value }, { country: value }] }).map((el) => ({ ...el.item }));
-});
-
+export const filteredCitiesAtom = atom<TCity[] | null>(null);
 export const favouriteCitiesAtom = atomWithStorage<TCity[] | null>("favouriteCities", []);
 
 export const addFavouriteCityAtom = atom(null, (get, set, value: TCity) => {

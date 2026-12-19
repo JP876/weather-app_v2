@@ -1,18 +1,46 @@
 import ClearIcon from "@mui/icons-material/Clear";
-import { IconButton, InputAdornment, TextField } from "@mui/material";
-import { atom, getDefaultStore, useAtom, useAtomValue } from "jotai";
+import { CircularProgress, IconButton, InputAdornment, Stack, TextField } from "@mui/material";
+import { atom, getDefaultStore, useAtomValue, useSetAtom } from "jotai";
 import { memo, useEffect, useRef } from "react";
 
-import { citiesByCountryFuseAtom, searchValueAtom, selectedCountryAtom } from "../../../../atoms";
+import {
+  citiesByCountryFetchInfoAtom,
+  citiesByCountryFuseAtom,
+  selectedCountryAtom,
+} from "../../../../atoms";
+import {
+  currentValueAtom,
+  debouncedValueAtom,
+  isDebouncingAtom,
+} from "../../../../atoms/atomWithDebounce";
 import scrollCitiesList from "../../../../utils/scrollCitiesList";
 import { LIST_ID } from "./CitiesList";
 
 const isFuseAvailableAtom = atom((get) => !!get(citiesByCountryFuseAtom));
+const isLoadingAtom = atom((get) => !!get(citiesByCountryFetchInfoAtom).isLoading);
+
+const SearchProgress = memo(() => {
+  const isDebouncing = useAtomValue(isDebouncingAtom);
+  const isLoading = useAtomValue(isLoadingAtom, { store: getDefaultStore() });
+
+  return (
+    <InputAdornment
+      position="end"
+      sx={(theme) => ({
+        opacity: +(isDebouncing || isLoading),
+        transition: theme.transitions.create(["opacity"]),
+      })}
+    >
+      <CircularProgress size={20} />
+    </InputAdornment>
+  );
+});
 
 const CitySearch = () => {
   const justMounted = useRef(true);
 
-  const [value, setValue] = useAtom(searchValueAtom);
+  const value = useAtomValue(currentValueAtom);
+  const setValue = useSetAtom(debouncedValueAtom);
 
   const selectedCountry = useAtomValue(selectedCountryAtom, { store: getDefaultStore() });
   const isFuseAvailable = useAtomValue(isFuseAvailableAtom, { store: getDefaultStore() });
@@ -48,15 +76,18 @@ const CitySearch = () => {
       slotProps={{
         input: {
           endAdornment: (
-            <InputAdornment position="end">
-              <IconButton
-                size="small"
-                onClick={handleClear}
-                disabled={!isFuseAvailable || value === ""}
-              >
-                <ClearIcon fontSize="small" />
-              </IconButton>
-            </InputAdornment>
+            <Stack sx={{ flexDirection: "row", alignItems: "center" }}>
+              <SearchProgress />
+              <InputAdornment position="end">
+                <IconButton
+                  size="small"
+                  onClick={handleClear}
+                  disabled={!isFuseAvailable || value === ""}
+                >
+                  <ClearIcon fontSize="small" />
+                </IconButton>
+              </InputAdornment>
+            </Stack>
           ),
         },
       }}

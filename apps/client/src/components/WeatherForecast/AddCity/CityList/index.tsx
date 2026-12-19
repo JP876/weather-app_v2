@@ -1,18 +1,15 @@
 import { Box } from "@mui/material";
-import { atom, useAtomValue } from "jotai";
+import { atom, useAtomValue, useSetAtom } from "jotai";
 import { AutoSizer, List, type ListRowProps } from "react-virtualized";
+import { memo, useEffect } from "react";
 
-import { citiesFetchInfoAtom, filteredCitiesAtom } from "../../../../atoms";
+import { citiesFetchInfoAtom, citiesFuseAtom, filteredCitiesAtom } from "../../../../atoms";
+import { debouncedValueAtom } from "../../../../atoms/atomWithDebounce";
 import CityListSkeleton from "../CityListSkeleton";
 import useCityListHeight from "../hooks/useCityListHeight";
 import CityListItem from "./CityListItem";
 
 export const LIST_ID = "cities_list_all";
-
-const citiesLengthAtom = atom((get) => {
-  const filteredCities = get(filteredCitiesAtom);
-  return filteredCities?.length || 100;
-});
 
 const rowRenderer = ({ index, key, style }: ListRowProps) => {
   return (
@@ -30,7 +27,37 @@ const listStyle: React.CSSProperties = {
   scrollMargin: 0,
 };
 
-const CityList = () => {
+const citiesAtom = atom((get) => get(citiesFetchInfoAtom).data);
+
+const citiesLengthAtom = atom((get) => {
+  const filteredCities = get(filteredCitiesAtom);
+  return filteredCities?.length || 100;
+});
+
+const CityListContainer = ({ children }: { children: React.ReactNode }) => {
+  const debouncedValue = useAtomValue(debouncedValueAtom);
+  const cities = useAtomValue(citiesAtom);
+  const fuse = useAtomValue(citiesFuseAtom);
+
+  const setFilteredCities = useSetAtom(filteredCitiesAtom);
+
+  useEffect(() => {
+    if (Array.isArray(cities)) {
+      if (!fuse || debouncedValue === "") {
+        setFilteredCities(cities);
+      } else {
+        const result = fuse
+          .search({ $or: [{ city: debouncedValue }, { country: debouncedValue }] })
+          .map((el) => ({ ...el.item }));
+        setFilteredCities(result);
+      }
+    }
+  }, [cities, debouncedValue, fuse]);
+
+  return children;
+};
+
+const CityListMain = memo(() => {
   const { error, data } = useAtomValue(citiesFetchInfoAtom);
   const citiesLength = useAtomValue(citiesLengthAtom);
 
@@ -54,6 +81,14 @@ const CityList = () => {
         />
       )}
     </AutoSizer>
+  );
+});
+
+const CityList = () => {
+  return (
+    <CityListContainer>
+      <CityListMain />
+    </CityListContainer>
   );
 };
 

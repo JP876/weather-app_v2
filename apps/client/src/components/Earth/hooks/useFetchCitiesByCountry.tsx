@@ -27,7 +27,7 @@ const useFetchCitiesByCountry = () => {
     const readCityData = async (onNextBatch: (cities: TCity[]) => Promise<void>) => {
       for await (const batch of readCitiesDB({
         signal: signal,
-        batchSize: 50,
+        batchSize: 100,
         query: (db, offset, batchSize) => {
           return db
             .orderBy("population")

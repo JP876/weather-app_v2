@@ -1,6 +1,8 @@
 import { atom, type SetStateAction } from "jotai";
 
-function atomWithDebounce<T extends object | string | number | boolean>(
+type TAtomValue = object | string | number | boolean | null | undefined;
+
+function atomWithDebounce<T extends TAtomValue>(
   initialValue: T,
   options: { delay?: number; shouldDebounceOnReset?: boolean } = {},
 ) {
@@ -57,5 +59,8 @@ function atomWithDebounce<T extends object | string | number | boolean>(
     flushAtom,
   };
 }
+
+export const { currentValueAtom, debouncedValueAtom, isDebouncingAtom, cancelAtom, flushAtom } =
+  atomWithDebounce<string>("");
 
 export default atomWithDebounce;

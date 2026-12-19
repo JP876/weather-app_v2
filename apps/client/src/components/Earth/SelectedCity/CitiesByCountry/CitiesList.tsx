@@ -1,29 +1,50 @@
 import { Box, Skeleton, Stack, Typography } from "@mui/material";
-import { getDefaultStore, useAtomValue } from "jotai";
+import { atom, getDefaultStore, useAtomValue, useSetAtom } from "jotai";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { AutoSizer, List, type ListRowProps } from "react-virtualized";
 
-import { citiesByCountryAtom, citiesByCountryFuseAtom, searchValueAtom } from "../../../../atoms";
-import type { FetchInfoLoadingTypes } from "../../../../atoms/types";
+import {
+  citiesByCountryAtom,
+  citiesByCountryFetchInfoAtom,
+  citiesByCountryFuseAtom,
+  filteredCitiesAtom,
+} from "../../../../atoms";
+import { debouncedValueAtom } from "../../../../atoms/atomWithDebounce";
 import CityListItem from "./CityListItem";
 
 export const LIST_ID = "cities_list_by_country";
 
-const CitiesList = ({ isLoading }: { isLoading: FetchInfoLoadingTypes | boolean }) => {
-  const searchValue = useAtomValue(searchValueAtom);
+const CitiesListContainer = ({ children }: { children: React.ReactNode }) => {
+  const debouncedValue = useAtomValue(debouncedValueAtom);
 
   const fuse = useAtomValue(citiesByCountryFuseAtom, { store: getDefaultStore() });
-  const citiesData = useAtomValue(citiesByCountryAtom, { store: getDefaultStore() });
+  const cities = useAtomValue(citiesByCountryAtom, { store: getDefaultStore() });
 
+  const setFilteredCities = useSetAtom(filteredCitiesAtom);
+
+  useEffect(() => {
+    if (Array.isArray(cities)) {
+      if (!fuse || debouncedValue === "") {
+        setFilteredCities(cities);
+      } else {
+        const result = fuse
+          .search({ $or: [{ city: debouncedValue }, { country: debouncedValue }] })
+          .map((el) => ({ ...el.item }));
+        setFilteredCities(result);
+      }
+    }
+  }, [cities, debouncedValue, fuse]);
+
+  return children;
+};
+
+const isLoadingAtom = atom((get) => get(citiesByCountryFetchInfoAtom).isLoading === "INITIAL");
+
+const CitiesListMain = () => {
   const [height, setHeight] = useState(0);
+  const isLoadingInitial = useAtomValue(isLoadingAtom, { store: getDefaultStore() });
 
-  const cities = useMemo(() => {
-    if (!citiesData) return null;
-    if (!searchValue || !fuse) return citiesData;
-    return fuse
-      .search({ $or: [{ city: searchValue }, { city_ascii: searchValue }] })
-      .map((el) => ({ ...el.item }));
-  }, [citiesData, fuse, searchValue]);
+  const cities = useAtomValue(filteredCitiesAtom);
 
   const listStyle = useMemo<React.CSSProperties>(() => {
     return {
@@ -65,7 +86,7 @@ const CitiesList = ({ isLoading }: { isLoading: FetchInfoLoadingTypes | boolean 
     };
   }, [cities]);
 
-  if (isLoading === "INITIAL") {
+  if (isLoadingInitial) {
     return (
       <Stack
         sx={{
@@ -106,6 +127,14 @@ const CitiesList = ({ isLoading }: { isLoading: FetchInfoLoadingTypes | boolean 
         />
       )}
     </AutoSizer>
+  );
+};
+
+const CitiesList = () => {
+  return (
+    <CitiesListContainer>
+      <CitiesListMain />
+    </CitiesListContainer>
   );
 };
 

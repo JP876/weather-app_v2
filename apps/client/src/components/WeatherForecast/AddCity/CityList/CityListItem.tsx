@@ -1,10 +1,16 @@
 import React, { memo, useMemo } from "react";
 import { atom, useAtomValue } from "jotai";
 
-import { filteredCitiesAtom, userSettingsAtom } from "../../../../atoms";
+import {
+  citiesFetchInfoAtom,
+  citiesFuseAtom,
+  filteredCitiesAtom,
+  userSettingsAtom,
+} from "../../../../atoms";
 import { CityListItemContainer } from "../styledComps";
 import CityInfo from "./CityInfo";
 import useCityItemActions from "../hooks/useCityItemActions";
+import { debouncedValueAtom } from "../../../../atoms/atomWithDebounce";
 
 type CityListItemType = {
   index: number;
@@ -20,7 +26,11 @@ const CityListItem = ({ index }: CityListItemType) => {
 
   const cityInfoAtom = useMemo(() => {
     return atom((get) => {
+      const searchValue = get(debouncedValueAtom);
+      const cities = get(citiesFetchInfoAtom).data;
+      const fuse = get(citiesFuseAtom);
       const data = get(filteredCitiesAtom);
+
       return data ? data[index] : null;
     });
   }, [index]);
