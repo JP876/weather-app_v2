@@ -2,82 +2,19 @@ import { withCatch } from "@weather-sphere/utils";
 import { format } from "date-fns";
 import { atom, getDefaultStore } from "jotai";
 
+import { chatInfoAtom, historyAtom, questionAtom, updateHistoryMessageByIdAtom } from ".";
 import { citiesFuseAtom } from "../../../../atoms";
-import {
-  activeConversationAtom,
-  liteRtLmAtom,
-  startConversationAtom,
-} from "../../../../atoms/litert";
-import type LiteRtConversation from "../../../../utils/LiteRtLm/Conversation";
-import { TOOL_INSTRUCTIONS } from "../consts";
-import type { TChatInfo, TChatMessage, TConversationResult, TRoute } from "../types";
+import { activeConversationAtom, liteRtLmAtom } from "../../../../atoms/litert";
+import type { TChatMessage, TConversationResult, TRoute } from "../types";
 import {
   handleAnswer,
   handleConversationResult,
-  handleFetchCity,
+  handleFetchForecast,
   handleRouter,
   matchCity,
-  SendMessageError,
   toolResultPromptWithSummary,
+  type SendMessageError,
 } from "../utils";
-
-export const questionAtom = atom("");
-export const historyAtom = atom<TChatMessage[]>([]);
-export const chatInfoAtom = atom<TChatInfo>({ status: "idle", stage: "idle" });
-
-export const updateHistoryMessageByIdAtom = atom(
-  null,
-  (get, set, id: string, value: Partial<Omit<TChatMessage, "role" | "id">>) => {
-    const previous = get(historyAtom);
-    if (!previous.some((m) => m.id === id)) {
-      console.warn(`Message with id ${id} not found`);
-      return;
-    }
-    set(
-      historyAtom,
-      previous.map((m) => {
-        return m.id === id ? { ...m, ...value } : m;
-      }),
-    );
-  },
-);
-
-export const updateLastHistoryMessageAtom = atom(
-  null,
-  (get, set, value: Partial<Omit<TChatMessage, "role" | "id">>) => {
-    const previous = get(historyAtom);
-    if (previous.length === 0) {
-      return;
-    }
-    set(
-      historyAtom,
-      previous.map((m, index) => {
-        return index === previous.length - 1 ? { ...m, ...value } : m;
-      }),
-    );
-  },
-);
-
-export const startActiveConversationAtom = atom(
-  null,
-  async (
-    _get,
-    set,
-    value: { signal?: AbortSignal } = {},
-  ): Promise<[Error, null] | [null, LiteRtConversation]> => {
-    const [error, conversation] = await set(
-      startConversationAtom,
-      { preface: { messages: [{ role: "assistant", content: TOOL_INSTRUCTIONS }] } },
-      { signal: value.signal },
-    );
-    if (error) {
-      return [error, null];
-    }
-
-    set(activeConversationAtom, conversation);
-    return [null, conversation];
-  },
-);
 
 type TSendMessageAtomOptions = {
   signal?: AbortSignal;
@@ -137,7 +74,7 @@ export const sendMessageAtom = atom(
       if (containerEl) containerEl.scrollTop = containerEl.scrollHeight;
     };
 
-    let routerResponse: (TRoute & { count: number }) | null = null;
+    let routerResponse: TRoute | null = null;
 
     if (!cityData) {
       set(chatInfoAtom, { status: "loading", stage: "classify" });
@@ -185,7 +122,8 @@ export const sendMessageAtom = atom(
         updateLastMessage("Fetching weather forecast ...");
 
         const { lat, lng, country, city } = cityInfo.city;
-        const [fetchError, forecastData] = await handleFetchCity(
+
+        const [fetchError, forecastData] = await handleFetchForecast(
           lat.toString(),
           lng.toString(),
           signal,
@@ -196,12 +134,13 @@ export const sendMessageAtom = atom(
           return [new Error(fetchError.message || "Fetch error"), null];
         }
 
+        const days = routerResponse?.args.days ? +routerResponse.args.days : 8;
         const prompt = toolResultPromptWithSummary(question, {
           city,
           country,
-          data: forecastData.daily.map((d) => ({
-            morning: `${d.temp.morn.toFixed(1)}\u00B0C`,
-            night: `${d.temp.night.toFixed(1)}\u00B0C`,
+          data: forecastData.daily.slice(0, days).map((d) => ({
+            min: `${d.temp.min.toFixed(1)}\u00B0C`,
+            max: `${d.temp.max.toFixed(1)}\u00B0C`,
             rain: `${Math.round(d.pop * 100)}%`,
             time: format(new Date(d.dt * 1000), "E dd/MM/yy"),
           })),

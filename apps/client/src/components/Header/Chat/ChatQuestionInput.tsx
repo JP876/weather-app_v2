@@ -10,10 +10,10 @@ import { ContextFullError } from "../../../utils/LiteRtLm/errors";
 import {
   chatInfoAtom,
   questionAtom,
-  sendMessageAtom,
   startActiveConversationAtom,
   updateLastHistoryMessageAtom,
 } from "./atoms";
+import { sendMessageAtom } from "./atoms/sendMessage";
 import { DEFAULT_ERROR_MESSAGE, MAX_TOKENS, RESPONSE_ERROR_MESSAGE } from "./consts";
 
 const QuestionInput = (props: OutlinedInputProps) => {

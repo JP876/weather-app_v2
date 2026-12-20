@@ -1,5 +1,5 @@
 import type { MessageLike } from "@litert-lm/core";
-import type { TCity, TWeatherData } from "@weather-sphere/types";
+import type { TCity, TCurrentWeatherData, TWeatherData } from "@weather-sphere/types";
 import { withCatch, withFetch } from "@weather-sphere/utils";
 import type Fuse from "fuse.js";
 
@@ -44,7 +44,7 @@ export const toolResultPromptWithSummary = (
 ) => `User question: ${question}
   Tool result: ${JSON.stringify(outcome)}
   The tool has already run. Answer the user's question in plain text using only this data. Do not return JSON.
-  Give the forecast as a short list with one line per day, showing the date, the morning and night temperatures, and the rain percentage.
+  Give the forecast as a short list with one line per day, showing the date, the minimum and maximum temperatures, and the rain percentage.
   Then end with a summary of exactly two sentences. The first sentence states the overall conditions for the period.
   The second sentence gives one practical tip, such as what to wear or whether to bring an umbrella.`;
 
@@ -62,7 +62,7 @@ export class SendMessageError extends Error {
   }
 }
 
-export const handleFetchCity = async (
+export const handleFetchForecast = async (
   lat: string,
   lng: string,
   signal?: AbortSignal,
@@ -74,6 +74,22 @@ export const handleFetchCity = async (
     return [new SendMessageError(error.error.message, "FETCH_FORECAST"), null];
   }
   const forecastData = (await res.json()) as { results: TWeatherData };
+  return [null, forecastData.results];
+};
+
+export const handleFetchCurrentWeather = async (
+  lat: string,
+  lng: string,
+  signal?: AbortSignal,
+): Promise<[SendMessageError, null] | [null, TCurrentWeatherData]> => {
+  const [error, res] = await withFetch(
+    `/api/v1/weather/forecast?lat=${lat}&lng=${lng}&current=true`,
+    { signal },
+  );
+  if (error) {
+    return [new SendMessageError(error.error.message, "FETCH_FORECAST"), null];
+  }
+  const forecastData = (await res.json()) as { results: TCurrentWeatherData };
   return [null, forecastData.results];
 };
 

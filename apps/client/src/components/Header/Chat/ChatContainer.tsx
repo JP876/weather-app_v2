@@ -1,7 +1,8 @@
 import { Box, Button, List, ListItem, ListItemText, Stack, Typography } from "@mui/material";
 import { atom, useAtomValue, useSetAtom } from "jotai";
 
-import { historyAtom, sendMessageAtom, updateLastHistoryMessageAtom } from "./atoms";
+import { historyAtom, updateLastHistoryMessageAtom } from "./atoms";
+import { sendMessageAtom } from "./atoms/sendMessage";
 import ChatQuestionInput from "./ChatQuestionInput";
 import { RESPONSE_ERROR_MESSAGE } from "./consts";
 

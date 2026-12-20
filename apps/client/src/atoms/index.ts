@@ -83,9 +83,9 @@ export const updateCountryFuseAtom = atom(null, (get, set) => {
     includeMatches: true,
     threshold: 0.4,
     distance: 100,
-    findAllMatches: true,
+    location: 0,
     keys: [
-      { name: "city", weight: 2 },
+      { name: "city", weight: 1 },
       { name: "city_ascii", weight: 0.8 },
     ],
   });
