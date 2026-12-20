@@ -23,12 +23,17 @@ const ConfirmDownloadContent = () => {
     setTimeout(() => closeModal("downloadModel"), 100);
   };
 
+  if (!data) return null;
+
   return (
     <Stack sx={{ gap: 4 }}>
       <Typography sx={{ textWrap: "pretty" }}>
-        The model {data?.name} will be downloaded from <Link href={data?.url}>here</Link>. It is{" "}
-        {data?.size} and will be stored on this device. Chats run locally, and you can remove the
-        model anytime from settings.
+        The model {data.name} will be downloaded from{" "}
+        <Link target="_blank" rel="noopener noreferrer" href={data.visitUrl}>
+          huggingface
+        </Link>
+        . It is {data.size} and will be stored on this device. Chats run locally, and you can remove
+        the model anytime from settings.
       </Typography>
       <Stack
         sx={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 2 }}

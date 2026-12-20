@@ -110,14 +110,14 @@ const ChatIntro = () => {
           size="small"
           onClick={() => handleSendMessage({ city: "London", country: "GB" })}
         >
-          Weather in London
+          Forecast for London
         </Button>
         <Button
           variant="text"
           size="small"
           onClick={() => handleSendMessage({ city: "Paris", country: "FR" })}
         >
-          Forecast for Paris this week
+          Forecast for Paris
         </Button>
       </Stack>
     </Stack>

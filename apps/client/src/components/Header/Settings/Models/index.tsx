@@ -112,7 +112,9 @@ type TDownloadModelButtonProps = {
   exists: boolean;
 } & TModelOption;
 
-const DownloadModelButton = ({ fullName, exists, url, size, name }: TDownloadModelButtonProps) => {
+const DownloadModelButton = ({ exists, ...modelInfo }: TDownloadModelButtonProps) => {
+  const { fullName } = modelInfo;
+
   const cancel = useSetAtom(cancelDownloadAtom);
   const { openModal } = useModal();
 
@@ -121,7 +123,7 @@ const DownloadModelButton = ({ fullName, exists, url, size, name }: TDownloadMod
   };
 
   const handleClick = () => {
-    openModal("downloadModel", { fullName, url, size, name });
+    openModal("downloadModel", modelInfo);
   };
 
   return (
@@ -175,7 +177,8 @@ const DeleteModelButton = ({ exists, fullName }: TDeleteModelButtonProps) => {
   );
 };
 
-const ModelListItem = ({ name, fullName, url, size }: TModelOption) => {
+const ModelListItem = ({ ...modelInfo }: TModelOption) => {
+  const { fullName, name, size } = modelInfo;
   const existsAtom = useMemo(() => {
     return atom((get) => get(fileExistsAtom)[fullName]);
   }, [fullName]);
@@ -211,13 +214,7 @@ const ModelListItem = ({ name, fullName, url, size }: TModelOption) => {
         </Stack>
         <Stack sx={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
           <ModelSwitch exists={exists} fullName={fullName} />
-          <DownloadModelButton
-            exists={exists}
-            fullName={fullName}
-            name={name}
-            url={url}
-            size={size}
-          />
+          <DownloadModelButton exists={exists} {...modelInfo} />
           <DeleteModelButton exists={exists} fullName={fullName} />
         </Stack>
       </Stack>
